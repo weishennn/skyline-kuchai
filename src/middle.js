@@ -1,3 +1,4 @@
+import { mattresses } from './mattress-products.js'
 import { make, rooms, problems, deskChoices, duoListing, box, round } from './plan.js'
 
 // Locations below are from the finished window / left wall corner, cm.
@@ -18,24 +19,13 @@ const freya = [
 ]
 const desk = ['18 mm CF + Drawer', 400, '160 × 60 · 电动升降，按券后 RM400+ 估算', deskChoices.cfdrawer.url]
 const chair = ['TTRacing Duo V3 · Black', 399, '按 65.5 × 65.5 的椅脚范围试摆', duoListing]
-const foam = [
-  'Dreamland Stamina',
-  680,
-  '152 × 190 × 13 · Queen 床垫',
-  'https://www.joyd.my/products/browse-by-rooms/bedroom/dreamlands-stamina-rebond-foam-queen-mattress/',
-]
-const latex = [
-  'Dreamland Cabana',
-  950,
-  '152 × 190 × 20 · Queen 床垫',
-  'https://www.joyd.my/products/browse-by-rooms/bedroom/dreamlands-cabana-latex-foam-queen-mattress/',
-]
-const hotel = [
-  'Dreamland Hotel Supreme',
-  1640,
-  '152 × 190 × 24.13 · Queen 床垫',
-  'https://www.joyd.my/products/bed-items/mattresses/dreamlands-hotel-supreme-queen/',
-]
+const studyPad = (code) => {
+  const { name, price, size, url } = mattresses.find((p) => p.code === code)
+  return [name, price, size.join(' × ') + ' · Queen 床垫', url, code]
+}
+const foam = studyPad('plush')
+const latex = studyPad('cabana')
+const hotel = studyPad('hotel')
 const wardrobes = {
   back: [
     'KLEPPSTAD',
@@ -168,6 +158,7 @@ export function studyItems(id) {
       id === 'back'
         ? {
             name: 'Freya · Queen',
+            mattress: studies[id].mattress[4],
             detail: 'Queen frame with headboard · MY 152 × 190 mattress',
             w: 153,
             d: 205,
@@ -177,6 +168,7 @@ export function studyItems(id) {
           }
         : {
             name: 'YCH A+B · Queen',
+            mattress: studies[id].mattress[4],
             detail:
               'Raised divan · 25 cm base + ' +
               mattress +
@@ -233,9 +225,11 @@ export function fitStudy(items, id) {
     if (matches.length !== 1) return null
     const current = matches[0]
     if (current.key !== next.key) return null
-    const keepLink = current.url && (['cfdrawer','duov3'].includes(next.key) ||
-      (next.name===current.name && next.w===current.w && next.d===current.d))
-    replace.set(current, { ...next, id: current.id, ...(keepLink ? {url:current.url} : {}) })
+    const keepLink =
+      current.url &&
+      (['cfdrawer', 'duov3'].includes(next.key) ||
+        (next.name === current.name && next.w === current.w && next.d === current.d))
+    replace.set(current, { ...next, id: current.id, ...(keepLink ? { url: current.url } : {}) })
   }
   const updated = items.map((i) => replace.get(i) ?? i)
   return problems(updated).length ? null : updated

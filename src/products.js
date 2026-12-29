@@ -2,6 +2,7 @@
 // so saving a layout never has to visit a shop or follow a redirect.
 const retailers = new Set([
   'ikea.com',
+  'wowshop.com.my',
   'electrolux.com.my',
   'ruma-home.com',
   'homepro.com.my',
@@ -16,6 +17,9 @@ const retailers = new Set([
   'ychhome.com.my',
   'amazinghome.my',
   'fortytwo.my',
+  'harveynorman.com.my',
+  'ezbeli.com.my',
+  'themrenovation.my',
 ])
 const shopHosts = new Set([
   'my.shp.ee',

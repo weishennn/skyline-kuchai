@@ -55,6 +55,7 @@ export function studyPanel(id, preview, canApply, items = [], editing = true) {
   return `<section class="study" lang="zh-Hans">
     <div class="study-tabs">${tabs}</div>
     ${comparison}
+    <div class="study-choices"><button data-a="products:mattress.second.customlift">保留当前摆位 · 比较封闭式储物床和床垫 →</button></div>
     <div class="study-preview">
       ${floor(id)}
       <div class="study-story">

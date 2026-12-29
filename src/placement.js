@@ -9,8 +9,44 @@ import {
   masterFit,
   round,
   gifts,
+  acDetail,
+  walls,
+  cooling,
   make,
 } from './plan.js'
+
+export const isAC = (i) => i.key === 'custom' && i.detail === acDetail
+// Snap the back of the indoor unit to a solid section of wall. Use the actual
+// wall faces, excluding glazing, openings and the imaginary edges between rooms.
+function mountAC(i, items, near, auto) {
+  const ref = !near && cooling().find((u) => u.room === i.room)
+  const [l, t, r, b] = bounds(i.room)
+  const target = near || ref || { x: (l + r) / 2, z: (t + b) / 2 }
+  let best = null,
+    distance = Infinity
+  for (const wall of walls) {
+    if (wall.k !== 'wall' || !wall.ids.includes(i.room) || i.w > wall.l) continue
+    const { v, x, z, l: span, t: thick } = wall
+    const start = (v ? z : x) + i.w / 2,
+      end = start + span - i.w
+    const goal = v ? target.z : target.x
+    const across = v ? x : z
+    const points = new Set([Math.min(end, Math.max(start, goal)), start, end])
+    for (let j = start; j < end; j += 2) points.add(j)
+    for (const rot of v ? [90, 270] : [0, 180]) {
+      if (!auto && rot !== i.r) continue
+      const fixed = across + (rot < 180 ? thick + i.d / 2 : -i.d / 2)
+      for (const at of points) {
+        const trial = { ...i, x: v ? fixed : at, z: v ? at : fixed, r: rot }
+        const delta = Math.hypot(trial.x - target.x, trial.z - target.z)
+        if (delta >= distance || violation(trial, items)) continue
+        best = trial
+        distance = delta
+      }
+    }
+  }
+  return best
+}
 
 // A television resting centrally on the console moves with it. The screen
 // can still be selected separately and moved to a different position.
@@ -146,6 +182,15 @@ export function findPlace(i, items, near) {
 // direction. Only the proposed item can change, never the walls or neighbours.
 export function suggestPlacement(piece, items, { auto = true, near } = {}) {
   const i = { ...piece, hidden: false, parked: false }
+  if (isAC(i)) return mountAC(i, items, near, auto)
+  if (i.key === 'tv' && !near) {
+    for (const base of items.filter(
+      (j) => j.key === 'tvunit' && j.room === i.room && !j.hidden && j.w >= i.w && j.d >= i.d,
+    )) {
+      const top = { ...i, x: base.x, z: base.z, y: base.y + base.h, r: base.r }
+      if ((auto || i.r === top.r) && !violation(top, items)) return top
+    }
+  }
   if (i.form === 'bed' && i.room === 'master' && !near) {
     const [, , right, bottom] = rects('master')[0]
     if (auto) i.r = 270
@@ -231,6 +276,11 @@ export function safeItems(list) {
 // crossed freely while dragging. Only a valid final pose can be committed.
 export function trialPose(piece, x, z, room, items, snap = true) {
   const i = { ...piece, room, hidden: false, parked: false }
+  if (isAC(i) && snap) {
+    const mounted = mountAC(i, items, { x, z }, true)
+    if (mounted) return { item: mounted, reason: '' }
+    return { item: { ...i, x: round(x), z: round(z) }, reason: 'No clear wall for this AC' }
+  }
   const [w, d] = size(i)
   const xy = fitInside(i, x === piece.x ? x : round(x), z === piece.z ? z : round(z))
   if (!xy)

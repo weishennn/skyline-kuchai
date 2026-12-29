@@ -45,6 +45,7 @@ const groups = [
   [['detail'], 'description'],
   [['gift'], 'gift status'],
   [['url'], 'link'],
+  [['mattress'], 'mattress'],
 ]
 const value = (i, k) => (['hidden', 'parked', 'gift'].includes(k) ? !!i[k] : (i[k] ?? ''))
 const equalFields = (a, b, keys) => keys.every((k) => value(a, k) === value(b, k))

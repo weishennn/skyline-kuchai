@@ -18,7 +18,12 @@ export function listingUrl(item) {
 export function sample(p, room) {
   const [w, d, h] = p.size
   const detail = p.divan
-    ? 'Raised divan · ' + h + ' cm base + 20 cm mattress'
+    ? (p.storage ? 'Storage' : 'Raised') +
+      ' divan · ' +
+      h +
+      ' cm base + ' +
+      (p.frame === 'austex' ? 25 : 20) +
+      ' cm mattress'
     : p.hinged
       ? 'Hinged · ' + p.name
       : (p.kind === '烘干机' ? 'Dryer · ' : p.kind === '洗烘一体' ? 'Washer dryer · ' : '') +
@@ -27,7 +32,7 @@ export function sample(p, room) {
     name: p.name,
     w,
     d,
-    h: p.divan ? h + 45 : h,
+    h: p.divan ? h + (p.frame === 'austex' ? 50 : 45) : h,
     detail: p.seats === 2 ? 'Two-seat sofa' : detail,
     url: p.url,
     color: p.color,
@@ -119,6 +124,13 @@ export function previewProduct(p, room, items) {
     if (screen !== piece && violation(screen, others)) return fail('电视移动后有碰撞')
   }
   const problem = violation(piece, others)
+  if (problem && room === 'second' && p.storage && piece.r === 180) {
+    const chair = others.find(
+      (i) => !i.hidden && i.room === room && i.form === 'chair' && problem === 'Overlaps ' + i.name,
+    )
+    if (chair)
+      return fail('与椅子重叠 ' + round(box(chair)[3] - box(piece)[1]) + ' cm，可点「配床垫」查看组合')
+  }
   if (problem)
     return fail(
       problem === 'Inside the door swing'

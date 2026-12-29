@@ -252,11 +252,115 @@ const sets = {
   third: ['#575451', '#706c65', '#4a4743', '#9a8f82'],
 }
 
-function storageFrame(p, i) {
+// Rounded piping and a woven side panel stay within the advertised dimensions.
+// Reuse the quilt mesh across sizes. Its highest tufts touch the sleeping plane.
+function bareMattress(p, w, d, h) {
+  const rim = min(1.25, h * 0.15)
+  const fabric = mat('#e0dcd5', 'twill')
+  block(p, fabric, 0, h / 2, 0, w - 0.5, h - 1.5 * rim, d - 0.5, 2.7)
+  for (const y of [rim / 2, h - rim]) {
+    const piping = block(p, '#fffef9', 0, y, 0, w, 6, d, 3)
+    piping.scale.y = rim / 6
+  }
+  const quilt = once('quilt', () =>
+    patch(112, 144, (u, v) => {
+      const x = (u - 0.5) * 14,
+        z = (v - 0.5) * 18
+      const seam = max(bell(3 * sin(PI * (x + z))), bell(3 * sin(PI * (x - z))))
+      const edge = 1 - fade(min(7 - abs(x), 9 - abs(z)) * 5)
+      const depth = max(edge, seam * 0.48)
+      return [x * 10, -depth, z * 10, 1 - depth * 0.22, x * 10, z * 10]
+    }),
+  )
+  mesh(p, quilt, cotton('#ffffff'), 0, h, 0).scale.set((w - 4) / 140, rim, (d - 4) / 180)
+}
+
+function fittedBed(p, i, pad, base, z) {
+  // Undo the parent's frame scaling for the mattress. Its measurements are
+  // independent of the outer rails, headboard and pillow allowance.
+  const padGroup = group(p, 0, (base * 100) / i.h, z)
+  padGroup.scale.set(195 / i.w, 100 / i.h, 210 / i.d)
+  return coverPad(padGroup, i, pad, z)
+}
+
+function coverPad(padGroup, i, pad, z) {
+  const [w, d, h] = pad
+  if (i.showMattress === true) {
+    bareMattress(padGroup, w, d, h)
+    return null
+  }
+  block(padGroup, mat('#ebe6db', 'fabric'), 0, h / 2, 0, w, h, d, 4)
+  // Anchor the reference sheet (y = 57) at the new surface, leaving the
+  // pillow loft and blanket drop independent of changes in foam thickness.
+  const loft = 0.69
+  const bedding = group(padGroup, 0, h - 57 * loft, 0)
+  // Allow the cover to roll over the mattress only where the rails leave room.
+  const depth = i.d * (1 - z / 105)
+  bedding.scale.set(min(i.w, w + 1.5) / 195, loft, min(depth, d + 1.5) / 210)
+  return bedding
+}
+
+// Upholstered lift bed without a headboard. The deck and bedding share one
+// pivot, so even in the open preview the mattress keeps its real dimensions.
+function liftDivan(p, i, pad) {
+  const base = min(75, max(14, Number(i.detail.match(/([0-9.]+) cm base/)?.[1]) || 32))
+  const foam = pad?.[2] || min(45, max(5, Number(i.detail.match(/([0-9.]+) cm mattress/)?.[1]) || 20))
+  const w = max(90, i.w),
+    d = max(170, i.d)
+  const frame = group(p)
+  frame.scale.set(195 / w, 100 / (base + foam + 25), 210 / d)
+  const fabric = mat(i.color, 'twill'),
+    trim = '#39332f',
+    lid = 4,
+    rim = base - lid - 0.6
+  // Full perimeter to the floor, a recessed liner and a centre support.
+  block(frame, mat('#a59480', 'fabric'), 0, 1.25, 0, w - 2, 2.5, d - 2)
+  block(frame, '#685e55', 0, rim / 2, 0, 2.4, rim, d - 5)
+  for (const side of [-1, 1]) {
+    block(frame, fabric, side * (w / 2 - 1.5), rim / 2, 0, 3, rim, d, 0.9)
+    block(frame, fabric, 0, rim / 2, side * (d / 2 - 2), w - 5, rim, 3, 0.85)
+  }
+  const open = i.showStorage === true
+  // A sliding hinge pulls the bedding clear of the wall at the head.
+  // This is an illustrative lift, independent of the saved footprint.
+  const angle = open ? (38 * PI) / 180 : 0
+  const slide = (foam + lid + (i.showMattress ? 1 : 25)) * sin(angle)
+  const pivot = group(frame, 0, rim + 0.6, -d / 2 + slide)
+  pivot.rotation.x = -angle
+  const deck = group(pivot, 0, 0, d / 2)
+  block(deck, trim, 0, -0.25, 0, w - 1.6, 0.7, d - 1.6)
+  block(deck, fabric, 0, lid / 2, 0, w, lid, d - 1, 1)
+  // Leather pull at the foot, inset into the seam.
+  block(deck, trim, 0, -0.8, d / 2 - 0.21, 4.2, 5.8, 0.4, 0.2)
+  block(deck, '#b89968', 0, -2.7, d / 2 - 0.055, 3.6, 0.42, 0.1)
+  if (open) {
+    for (const side of [-1, 1]) {
+      const x = side * (w / 2 - 4.6)
+      const arm = (start, end, radius, color) => {
+        const delta = end.clone().sub(start)
+        const centre = start.clone().lerp(end, 0.5)
+        const shaft = cyl(frame, color, ...centre.toArray(), radius, delta.length())
+        shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), delta.normalize())
+      }
+      const lower = new T.Vector3(x, 5, 5)
+      const upper = new T.Vector3(x, 0, 57).applyQuaternion(pivot.quaternion).add(pivot.position)
+      block(frame, trim, x, 5, 5, 3.2, 7, 10, 0.6)
+      block(frame, trim, x, rim - 4, -d / 2 + 6, 3.2, 7, 7, 0.6)
+      arm(new T.Vector3(x, rim - 4, -d / 2 + 6), pivot.position.clone().setX(x), 1.1, trim)
+      arm(lower, upper, 0.62, '#b8b6b2')
+      arm(lower, lower.clone().lerp(upper, 0.57), 1.22, '#242425')
+    }
+  }
+  return coverPad(group(deck, 0, lid, 0), i, pad || [min(w, 152), min(d, 190), foam], 0)
+}
+
+function storageFrame(p, i, pad) {
   const wood = mat(i.color, 'wood'),
     edge = '#191615'
+  // Shorter frames can have only 5 cm behind a 200 cm mattress.
+  const board = pad ? min(6, max(0.1, ((i.d - pad[1]) * 210) / i.d)) : 6
   block(p, edge, 0, 2, 0, 183, 4, 194)
-  block(p, wood, 0, 50, -102, 195, 100, 6, 0.5)
+  block(p, wood, 0, 50, -105 + board / 2, 195, 100, board, 0.5)
   block(p, edge, 0, 18, 1.5, 184, 30, 201)
   for (const sign of [-1, 1]) {
     block(p, wood, sign * 94, 18, 1, 6.5, 31, 200, 0.55)
@@ -264,17 +368,19 @@ function storageFrame(p, i) {
   }
   block(p, edge, 0, 34, 1.7, 194, 1.6, 205)
   block(p, wood, 0, 36, 1.5, 195, 2.5, 207, 0.48)
+  if (pad) return fittedBed(p, i, pad, i.h * 0.3725, board / 2)
   block(p, mat('#ebe6db', 'fabric'), 0, 46, 1, 180, 22, 200, 5.5)
+  return p
 }
 
-function raisedDivan(p, i) {
+function raisedDivan(p, i, pad) {
   // Legacy tours specified only the mattress and used the 25 cm A+B base.
   // The catalogue height includes feet. The model height also budgets
   // 25 cm for pillows, independently of the mattress and base.
   const frameHeight = Number(i.detail.match(/([0-9.]+) cm base/)?.[1])
-  const base = [20, 25, 29].includes(frameHeight) ? frameHeight : 25
   const thickness = Number(i.detail.match(/([0-9.]+) cm mattress/)?.[1])
-  const foam = [13, 20, 24.13].includes(thickness) ? thickness : 20
+  const foam = pad ? pad[2] : [13, 20, 24.13, 25].includes(thickness) ? thickness : 20
+  const base = pad ? i.h - foam - 25 : [20, 25, 29].includes(frameHeight) ? frameHeight : 25
   const surface = base + foam
   const height = surface + 25
   const leg = 10
@@ -287,6 +393,7 @@ function raisedDivan(p, i) {
     }
     block(frame, fabric, sign * 38, (leg + base) / 2, 0, 76, base - leg, 190, 1.5)
   }
+  if (pad) return fittedBed(p, i, pad, base, 0)
   // Allow half a centimetre for the fitted bedding around the foam.
   block(frame, mat('#ebe6db', 'fabric'), 0, base + foam / 2, -0.5, 151, foam, 189, 4)
   // Translate the sheet to the mattress top. Keep the same vertical drop
@@ -297,17 +404,23 @@ function raisedDivan(p, i) {
 }
 
 export function dressedBed(p, i, decor = true) {
-  const divan = i.key === 'queen' && i.detail?.startsWith('Raised divan')
-  if (divan) p = raisedDivan(p, i)
-  else storageFrame(p, i)
+  const lift = i.key === 'queen' && i.detail?.startsWith('Storage divan')
+  const divan = lift || (i.key === 'queen' && i.detail?.startsWith('Raised divan'))
+  const pad =
+    Array.isArray(i.padSpec) && i.padSpec.length === 3 && i.padSpec.every((n) => Number.isFinite(n) && n > 0)
+      ? i.padSpec
+      : null
+  p = lift ? liftDivan(p, i, pad) : divan ? raisedDivan(p, i, pad) : storageFrame(p, i, pad)
+  if (!p) return
   const [duvet, cuff, rear, front] = sets[i.room] || sets.third
+  const fitted = divan || !!pad
   for (const turn of [false, true]) {
-    const shape = once((divan ? 'divan-' : '') + (turn ? 'turn' : 'duvet'), () =>
-      patch(128, turn ? 26 : 104, (x, z) => drape(x, z, turn, divan), false, turn ? 4.2 : 2.8),
+    const shape = once((fitted ? 'divan-' : '') + (turn ? 'turn' : 'duvet'), () =>
+      patch(128, turn ? 26 : 104, (x, z) => drape(x, z, turn, fitted), false, turn ? 4.2 : 2.8),
     )
     mesh(p, shape, cotton(turn ? cuff : duvet), 0, 0, 0)
   }
-  const single = i.w < 120
+  const single = (pad?.[0] ?? i.w) < 120
   for (const sign of single ? [0] : [-1, 1]) {
     for (const back of [true, false]) {
       if (!back && !decor) continue

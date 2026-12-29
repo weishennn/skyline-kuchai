@@ -1,5 +1,6 @@
 import { deskChoices } from './plan.js'
 import { sharedProductUrl } from './products.js'
+import { padSize } from './pad-sizes.js'
 import { identify, mergePlans, sameLayout, validId } from './coedit.js'
 // The published GitHub homepage joins the shared plan without a stored invitation.
 // Local workspaces, downloaded files and presentation previews stay independent.
@@ -87,7 +88,8 @@ export function familyAPI({ key, endpoint }, send = fetch) {
 // Share the plan, never the camera, selection, draft drag or pasted tracking links.
 export function familyPlan(snapshot) {
   const plan = JSON.parse(snapshot)
-  plan.items = plan.items.map(({ id, form, url, drawerOpen, ...item }) => {
+  plan.items = plan.items.map(({ id, form, url, drawerOpen, showMattress, showStorage, padSpec, ...item }) => {
+    if (!padSize(item.mattress) || !['queen', 'malm', 'malm165'].includes(item.key)) delete item.mattress
     if (validId(id)) item.uid = id
     const model = item.key === 'desk' ? item.model : item.key
     if (Object.hasOwn(deskChoices, model)) {

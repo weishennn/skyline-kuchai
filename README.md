@@ -22,6 +22,14 @@ The [view-only tour](https://skyline-kuchai-family.honedcockatoo32.chatgpt.site/
 
 ## Product links and previews
 
+Open [Mattresses](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress) to choose a bedroom and pair a pad with the current bed or a catalogue frame. A frame and its mattress move together. Changing only the mattress keeps the frame, its position, and its product link. Use the bedding toggle during preview to check thickness. The price includes both pieces only when a frame price is known. Multi-size starting prices require confirmation. Check the mattress recess and deck height before ordering. An outside dimension alone cannot determine the mattress size.
+
+The owner confirmed four wall-mounted indoor units, one in the living room and one in each bedroom. They appear under **Gifts**. Use **Edit** to adjust the estimated sizes, locations and height. The model uses a 23 cm depth, 29 cm height and 225 cm from floor to bottom edge.
+
+**Edit → Furniture → Add furniture** adds independent pieces. The first tab includes AC, sofas, screens, laundry appliances, dining furniture, and an enclosed storage Queen. New AC units snap to available solid walls. Choose **单独添加** on a product card to add another piece without replacing the original.
+
+[Preview a lift-up Queen](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress&frame=customlift&show=storage) to inspect the storage cavity. The 153 × 190 × 32 cm custom platform is a target for a quote. The lift mechanism and arc are illustrative. Check the clearance at the foot, the mattress load and actual dimensions with the maker. The Austex option filters mattress thickness and explicitly flags a chair adjustment if the frame needs it.
+
 Open **Product links** next to the room selector in either View or Edit. The [saved links](https://weishennn.github.io/skyline-kuchai/?shop=saved) show listings attached to the family's furniture. The [home shopping guide](https://weishennn.github.io/skyline-kuchai/?shop=home) lets you check products against the current home. Prices are estimates in Malaysian ringgit. Check the selected size, stock, delivery fees and installation terms with the seller.
 
 A product preview is temporary. It never autosaves or changes what others see. To keep a replacement, switch to **Edit** and explicitly apply it. The new piece takes its place in the home and the old piece moves to **Storage**. Use **Undo** to reverse the change, or **Storage → Place** to reuse a stored piece elsewhere.

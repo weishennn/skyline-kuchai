@@ -288,6 +288,27 @@ export function gifts() {
 // Older saved layout identifiers still inform walking and camera angles.
 export const studio = (mode) => ['malm165', 'twin', 'solo', 'roomy'].includes(mode)
 export const furnished = (layout) => layout === 'home' || layout === 'entry' || studio(layout)
+// Owner-confirmed inclusion. Mounts and casing dimensions are estimates.
+export const acDetail = 'Split AC · indoor unit'
+export function cooling() {
+  const unit = (room, x, z, r, w = 85) =>
+    make('custom', room, x, z, r, {
+      name: 'Air conditioner · 冷气',
+      detail: acDetail,
+      y: 225,
+      w,
+      d: 23,
+      h: 29,
+      color: '#f4f3ee',
+      gift: true,
+    })
+  return [
+    unit('living', 627.5, 237, 90, 100),
+    unit('master', 21.5, 180, 90),
+    unit('second', 586.5, 152, 270),
+    unit('third', 508, 761.5, 180),
+  ]
+}
 // Seed a first visit or an offline copy. The shared home loads its own saved furniture.
 export function defaultHome() {
   const [left, top, right, bottom] = rects('master')[0]
@@ -325,6 +346,7 @@ export function defaultHome() {
       ),
     ),
     make('plant', 'balcony', 875, 46),
+    ...cooling(),
     ...gifts().map((item) => (item.key === 'base' ? { ...item, color: '#876851' } : item)),
   ]
 }

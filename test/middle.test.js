@@ -11,9 +11,9 @@ const [left, top, , bottom] = bounds('second')
 
 test('Queen prices, product variants and previews match each bedroom option', () => {
   for (const [id, amount] of Object.entries({
-    back: '2,297',
-    window: '2,832',
-    right: '2,832',
+    back: '1,966',
+    window: '2,501',
+    right: '2,501',
     work: '3,402',
     tall: '4,463',
   })) {

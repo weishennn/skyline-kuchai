@@ -22,7 +22,7 @@ add(
   'https://www.fortytwo.my/quotelight-fabric-divan.html',
   '有脚分体床底，配 152 × 190 床垫。页面多规格起价，需选 Queen 查价。',
   '#78685e',
-  { from: true, divan: true },
+  { from: true, divan: true, frame: 'quote' },
 )
 add(
   bedrooms,
@@ -34,7 +34,7 @@ add(
   'https://www.ychhome.com.my/products/divan-only-bed-frame-a-b-box-without-headbroad-free-delivery',
   '分体式床架，含 10 cm 床脚。页面多规格起价，Queen 价格待确认。',
   '#8d8178',
-  { from: true, divan: true },
+  { from: true, divan: true, frame: 'ych' },
 )
 add(
   bedrooms,
@@ -46,7 +46,7 @@ add(
   'https://www.ruma-home.com/edda-pebble-grey-queen-divan',
   '灰色带脚床架，适配 152 × 190 床垫。床头板和床垫另购。',
   '#a29890',
-  { divan: true },
+  { divan: true, frame: 'edda' },
 )
 add(
   bedrooms,
@@ -58,6 +58,43 @@ add(
   ikea('malm-ottoman-bed-white-90404803'),
   '白色上掀床，外框按实物尺寸。仅配 150 × 200 床垫。',
   '#e0dcd4',
+  { frame: 'malm' },
+)
+add(
+  bedrooms,
+  '床架',
+  'queen',
+  'FortyTwo Austex · 布面上掀',
+  1099,
+  [153, 196, 42.5],
+  'https://www.fortytwo.my/bedroom-furniture/beds/storage-beds/austex-fabric-storage-divan-queen.html',
+  '液压缓降，有底板。内箱 140 × 183 × 34 cm。配 152 × 190 cm 床垫，建议厚 8–13 英寸，需核对 45 kg 规格。多尺寸起价，Queen 另询。',
+  '#817469',
+  { frame: 'austex', divan: true, storage: true, from: true },
+)
+add(
+  bedrooms,
+  '床架',
+  'queen',
+  'The M · 订制上掀床',
+  2100,
+  [153, 190, 32],
+  'https://themrenovation.my/bed-frame/',
+  '订制目标尺寸，须量尺确认。Queen 平台 RM1,500 起，气撑加 RM600 起。建议无床头、整板上掀、封闭底板。确认拉手方向及承重。',
+  '#887463',
+  { frame: 'customlift', divan: true, storage: true, from: true },
+)
+add(
+  bedrooms,
+  '床架',
+  'queen',
+  'Harvey Norman · Queen Storage Divan',
+  3339,
+  [153, 190, 33],
+  'https://www.harveynorman.com.my/bed-frames-and-mattresses-en/bedroom-en/bed-frames/storage-divan.html',
+  '隐藏式储物，不含床头板。门市询价。需核实适配 152 × 190 cm、开启方向和内部结构，模型仅示意。',
+  '#95877c',
+  { frame: 'hn', divan: true, storage: true },
 )
 add(
   bedrooms,

@@ -70,7 +70,6 @@ import {
   rects,
   roomName,
   bounds,
-  catalog,
   deskChoices,
   modelKey,
   types,
@@ -109,6 +108,10 @@ import { dimensionOverlay } from './dimensions.js'
 import { roomLabels } from './room-labels.js'
 import { sharedProductUrl } from './products.js'
 import { listingUrl, compareProducts, sample } from './shopping.js'
+import { choices, sections, labels, libraryPiece } from './library.js'
+import { bedrooms, bedInfo, tryPad, mattressCount } from './bed-pairing.js'
+import { padProduct } from './mattress-products.js'
+import { padSummary } from './mattress-panel.js'
 import { departments, market, selection, previewBar } from './shopping-ui.js'
 import { createAccess } from './access.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
@@ -332,6 +335,7 @@ function restore(data) {
       color: i.color,
       detail: String(i.detail || '').slice(0, 110),
       url: listingUrl(i),
+      ...(padProduct(i) && ['queen', 'malm', 'malm165'].includes(i.key) ? { mattress: i.mattress } : {}),
       w: i.w,
       d: i.d,
       h: i.h,
@@ -489,7 +493,11 @@ function history(back) {
 }
 function changeRoom(room) {
   tray.browse()
-  if (shoppingTrial) state.overhead = !['living', 'yard', 'kitchen'].includes(room)
+  if (shoppingTrial)
+    state.overhead =
+      !shoppingTrial.mattress &&
+      !shoppingTrial.trials[0]?.product.storage &&
+      !['living', 'yard', 'kitchen'].includes(room)
   state.room = room
   state.selected = null
   state.tab = ['bath', 'bath2', 'kitchen'].includes(room) ? 'gift' : 'mine'
@@ -550,7 +558,7 @@ function uiMode() {
   stage.className = state.tool
 }
 function imageFor(i) {
-  const src = view.thumb(i.key)
+  const src = view.thumb(i.key, i.id ? i : undefined)
   return src ? '<img src="' + src + '" alt="">' : icon('Box')
 }
 function title(i) {
@@ -659,7 +667,8 @@ function roomNotes(room) {
 function ui() {
   uiMode()
   $('#roomName').textContent = roomName(state.room)
-  $('#product-count').textContent = state.items.filter((i) => listingUrl(i)).length
+  $('#product-count').textContent =
+    state.items.filter((i) => listingUrl(i)).length + mattressCount(state.items)
   $('[data-a="undo"]').disabled = !access.editing || !undo.length
   $('[data-a="redo"]').disabled = !access.editing || !redo.length
   const i = selected()
@@ -816,7 +825,7 @@ function ui() {
     notes +
     (storage ? '' : gapNote) +
     (isgift && list.length
-      ? '<div class="note">Red markers follow the show-unit stickers. Amber marks shower glass awaiting developer confirmation. Fixture sizes are estimates.</div>'
+      ? '<div class="note">Red marks included items. AC positions and dimensions are estimates. Amber marks unconfirmed shower glass.</div>'
       : '') +
     '</div>' +
     '<div class="aside-foot">' +
@@ -909,7 +918,7 @@ function detail(i) {
     '<div><h3>' +
     title(i) +
     '</h3><small>' +
-    esc(i.detail) +
+    esc((i.form === 'bed' && padSummary(i)) || i.detail) +
     '</small></div></div>' +
     '<div class="flex">' +
     primary('move:' + i.id, 'Move', i.parked ? 'Place' : 'Move', true) +
@@ -923,6 +932,14 @@ function detail(i) {
     '</b>' +
     imperial([i.w, i.d, i.h]) +
     '</div>' +
+    (i.form === 'bed' && !i.hidden && Object.hasOwn(bedrooms, i.room)
+      ? primary('products:mattress.' + i.room, 'Layers', '床垫 · Mattresses', true)
+      : '') +
+    (padProduct(i)
+      ? '<div class="note"><a target="_blank" rel="noopener noreferrer" href="' +
+        esc(padProduct(i).url) +
+        '">床垫链接 ↗</a></div>'
+      : '') +
     (deskChoices[i.key] && !i.hidden ? primary('compareDesk:' + i.id, 'Layers', 'Compare desks', true) : '') +
     (i.key === 'duov3'
       ? '<div class="note">Duo V3 Black · RM399 before shipping. Modelled at the lowest setting. <a target="_blank" rel="noreferrer" href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726">View on TTRacing ↗</a></div>'
@@ -939,7 +956,10 @@ function detail(i) {
           true,
         )
       : '') +
-    (i.key === 'malm165'
+    (i.key === 'custom' && i.detail === 'Split AC · indoor unit'
+      ? '<div class="note">壁挂冷气 · 型号、墙位和安装高度暂估，可在此调整。Lift 为机身底部离地高度。</div>'
+      : '') +
+    (i.key === 'malm165' && i.w === 165
       ? '<div class="note">165 × 210 cm is the requested outer frame. The 70⅞ × 78¾ inch mattress would be 180 cm wide and does not fit.</div>'
       : '') +
     (['pax46', 'pax'].includes(i.key) && !i.hidden && i.room === 'master' && i.r === 90
@@ -1025,6 +1045,7 @@ function detail(i) {
       z: top + Number(f.get('z')),
       y: Number(f.get('y')),
     }
+    if (padProduct(i) && !bedInfo(changed)?.options.includes(padProduct(i))) changed.mattress = undefined
     if (i.parked) {
       commit(() => Object.assign(i, changed))
       toast('Saved in Storage · Choose Place to position it')
@@ -1060,7 +1081,7 @@ function sourceInfo() {
       '<div class="info"><h3>Master bedroom</h3><p>Estimated bare walls measure 3.10 × 3.20 m with a 2.00 × 1.25 m entry leg. Wall thickness has already been allowed for. The left exterior wall is modelled at 20 cm, window and Bedroom 2 walls at 18 cm and hallway walls at 16 cm. The furnished <a target="_blank" rel="noopener noreferrer" href="https://my.matterport.com/show/?m=Lh7N631SwyH">Matterport scan</a> measured about 2.87 m across the lined sleeping area, 3.06 m from curtain to wall return, 4.29 m through the entry and 1.99 m across the entry. Curtains and joinery obscure the bare walls.</p></div>' +
       '<p>The furnished scan shows about 2.60 × 3.18 m in Bedroom 2 and 2.57 × 2.60 m in Bedroom 3. The fixed model uses 2.60 × 3.20 m and 2.60 × 2.56 m respectively. Living and dining measured about 2.93–2.96 m across, compared with 3.04 m in the drawing. The common bath measured 2.54 m deep, compared with 2.56 m in the model. Verify finished dimensions, sockets, swing and delivery clearance on site before ordering.</p>' +
       '<h3>MALM 165 · Requested dimensions</h3><p>The 165 × 210 cm frame and 200 × 46 × 236 cm wardrobe follow your measurements. Confirm both outer sizes. The quoted 70⅞ × 78¾ inch mattress is 180 × 200 cm. The matching <a href="https://www.ikea.com/my/en/p/pax-mehamn-wardrobe-with-sliding-doors-dark-grey-black-double-sided-walnut-s39630588/" target="_blank" rel="noreferrer">PAX / MEHAMN</a> is listed at 66 cm deep. Use the wardrobe detail panel to compare depths.</p><h3>Furniture dimensions</h3><p>The <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf">MAGNUS Pro Regular</a> is 150 × 70 cm including the cable tray. Two need 300 cm of clear width. Studio wall cases, boards and the shallow wardrobe are custom planning sizes. The displays and speakers are illustrative.</p><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. The 66 cm PAX is modelled at 236.4 cm high and needs installation clearance. Sample queen beds use a 156 × 205 cm frame. The small cupboards, writing table, sofa, dining set, TV and cabinet are editable planning sizes. A nominal 55-inch TV is modelled as 123 × 26 × 77 cm including its stand. Finishes and shapes are visual approximations.</p>' +
-      '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The sink follows the plan. Small fittings are grouped or mirrored between baths. Both shower glass panels are assumed to be 80 cm wide and 200 cm tall, with 3 cm allowed for hardware. Amber question marks indicate unconfirmed supply. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
+      '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The owner confirmed that air conditioning is included. Split-unit sizes and mounting locations are estimates. The sink follows the plan. Small fittings are grouped or mirrored between baths. Both shower glass panels are assumed to be 80 cm wide and 200 cm tall, with 3 cm allowed for hardware. Amber question marks indicate unconfirmed supply. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
       primary('tour', 'ExternalLink', 'View developer tour', true),
   )
 }
@@ -1101,30 +1122,25 @@ function review() {
       primary('info', 'Ruler', 'See measurements', true),
   )
 }
-const shop = types.slice(0, types.indexOf('custom'))
-function library() {
+function library(tab = 0) {
+  const tabs = sections
+    .map(([label], n) => `<button data-a="library:${n}" aria-pressed="${n === tab}">${label}</button>`)
+    .join('')
   showDialog(
     'Add furniture',
-    primary('products:' + state.room, 'Link2', 'Product links · 商品选购', true) +
-      primary('custom', 'SquarePen', 'Product link or custom size', true) +
-      '<div class="between" style="margin-top:18px"><h3>Furniture library</h3><small>Width × depth</small></div>' +
-      '<div class="grid">' +
-      shop
-        .map((k) => {
-          const i = make(k, 'master', 0, 0)
-          return (
-            '<button class="product" data-a="choose:' +
-            k +
-            '">' +
-            imageFor(i) +
-            title(i) +
-            '<small>' +
-            pieceSizes(i, true) +
-            '</small></button>'
-          )
-        })
-        .join('') +
-      '</div>',
+    `<div class="shelf">
+  <div class="shelf-nav">${tabs}</div>
+  <div class="shelf-actions">
+    <button data-a="products:${state.room}">${icon('Link2')} 商品选购</button>
+    <button data-a="custom">${icon('SquarePen')} 链接 / 自定尺寸</button>
+  </div><p>单独添加到 ${esc(roomName(state.room))}，保留原有家具。可在下一步更换房间。</p>
+  <div class="grid">${sections[tab][1]
+    .map((k) => {
+      const i = libraryPiece(k, state.room)
+      const name = title(i) + (labels[k] ? ' · ' + labels[k] : '')
+      return `<button class="product" data-a="choose:${k}">${imageFor(i)}<strong>${name.replace(/ · ([\u3400-\u9fff]+)$/, '<span>$1</span>')}</strong><small>${pieceSizes(i, true)}</small></button>`
+    })
+    .join('')}</div></div>`,
   )
 }
 function validateListing(input) {
@@ -1140,7 +1156,7 @@ function validateListing(input) {
   return false
 }
 function custom(key) {
-  const i = make(key, all() ? 'master' : state.room, 0, 0)
+  const i = libraryPiece(key, state.room)
   const fromLink = key === 'custom'
   showDialog(
     fromLink ? 'Custom furniture' : 'Add ' + i.name,
@@ -1153,21 +1169,26 @@ function custom(key) {
       '" required></label>' +
       (fromLink
         ? '<label>Model shape<select name="key">' +
-          ['custom', ...shop]
-            .map(
-              (k) =>
-                '<option value="' +
-                k +
-                '">' +
-                (k === 'custom' ? 'Simple block' : catalog[k][0] + ' · ' + catalog[k][1]) +
-                '</option>',
-            )
+          ['custom', ...choices]
+            .map((k) => {
+              const model = libraryPiece(k, state.room)
+              return `<option value="${k}">${k === 'custom' ? 'Simple block' : esc(model.name + ' · ' + model.detail)}</option>`
+            })
             .join('') +
           '</select></label>'
-        : '<p>' + esc(i.detail) + '</p>') +
+        : '<p>' +
+          esc(i.detail) +
+          '</p>' +
+          (key === 'ac'
+            ? '<p>这会新增一台冷气。发展商配套的四台可在 Gifts 单独移动。自动放置会找空墙，Lift 是机身底部离地高度。</p>'
+            : key === 'liftbed'
+              ? '<p>封闭上掀床 · 床箱高 32 cm，示意床垫 20 cm，含枕头总高 77 cm。试换现有床可到商品选购。</p>'
+              : '')) +
       roomOptions(i.room) +
       '<div class="sub" style="padding:16px 0 0">Outer size in cm</div>' +
       dimFields(i) +
+      (!fromLink && i.y ? field('lift', 'Lift · 离地高度', i.y, 0, 270) : '') +
+      '<label class="flex"><input name="gift" type="checkbox" style="width:auto;margin:0;accent-color:var(--accent)">Included by developer · 赠品</label>' +
       '<div class="fields two"><label>Finish<input name="color" type="color" value="' +
       i.color +
       '"></label><label>Rotation<select name="r"><option value="auto">Auto fit</option>' +
@@ -1179,7 +1200,22 @@ function custom(key) {
       'Add to storage</button></form>',
   )
   const form = $('#new')
+  if (key === 'ac')
+    form.elements.room.onchange = () => {
+      const w = form.elements.w
+      if (w.value === w.defaultValue)
+        w.value = w.defaultValue = String(libraryPiece(key, form.elements.room.value).w)
+      updateFeet(w)
+    }
   if (fromLink) {
+    form.elements.key.onchange = () => {
+      const model = libraryPiece(form.elements.key.value, form.elements.room.value)
+      for (const k of ['w', 'd', 'h', 'name', 'color']) {
+        const input = form.elements[k]
+        if (input.value === input.defaultValue) input.value = input.defaultValue = String(model[k])
+        updateFeet(input)
+      }
+    }
     form.elements.url.oninput = form.elements.spec.oninput = () => {
       const triplet = parseSizes(form.elements.spec.value) || parseSizes(form.elements.url.value)
       if (triplet && triplet.every((n) => n >= 1 && n <= 1200)) {
@@ -1198,16 +1234,20 @@ function custom(key) {
       room = f.get('room')
     const choice = f.get('key') || key
     const auto = f.get('r') === 'auto'
-    const j = make(choice, room, 0, 0, auto ? 0 : Number(f.get('r')), {
-      y: choice === 'collectors' ? 242 : choice === 'showcase' ? 207 : choice === 'pegboard' ? 114 : 0,
+    if (state.items.length >= 302) return toast('Storage 已满，请先移除不用的家具')
+    const model = libraryPiece(choice, room)
+    const j = {
+      ...model,
+      r: auto ? 0 : Number(f.get('r')),
       w: +f.get('w'),
       d: +f.get('d'),
       h: +f.get('h'),
-      name: f.get('name').trim() || i.name,
+      name: f.get('name').trim() || model.name,
       color: f.get('color'),
-      url: (connection ? sharedProductUrl : url)(f.get('url')) || i.url,
-      detail: i.detail,
-    })
+      url: (connection ? sharedProductUrl : url)(f.get('url')) || model.url,
+      gift: f.has('gift'),
+      y: f.has('lift') ? +f.get('lift') : model.y,
+    }
     if (e.submitter?.value === 'store') {
       stash(j)
       dialog.close()
@@ -1426,17 +1466,21 @@ function switchAccess(editing, discard = false) {
   if (comparing && editing) action('ideas:' + studySelection)
 }
 function showProducts(tab, scroll = 0) {
-  shopTab = Object.hasOwn(departments, tab) ? tab : 'saved'
+  if (tab === 'mattress') tab = 'mattress.' + (Object.hasOwn(bedrooms, state.room) ? state.room : 'second')
+  shopTab = Object.hasOwn(departments, tab) || tab?.startsWith('mattress.') ? tab : 'saved'
   showDialog(
     'Product links · 家居选购',
     market(shopTab, state.items, access.editing, { esc, thumb: view.thumb, roomName }),
   )
+  const select = $('#pad-frame')
+  if (select) select.onchange = () => showProducts('mattress.' + select.dataset.room + '.' + select.value)
   dialog.scrollTop = scroll
 }
 function tryProducts(id) {
-  const choices = selection(id)
+  const choices = id.startsWith('pad.') ? id : selection(id)
   if (!choices.length) return
-  const result = compareProducts(state.items, choices)
+  const result =
+    typeof choices === 'string' ? tryPad(state.items, choices, true) : compareProducts(state.items, choices)
   if (result.reason) {
     showProducts(shopTab)
     return
@@ -1452,7 +1496,8 @@ function finishProducts(action) {
   const { originalRoom, originalOverhead, choices } = shoppingTrial
   const apply = action === 'applyProduct'
   if (apply) {
-    const next = compareProducts(state.items, choices)
+    const next =
+      typeof choices === 'string' ? tryPad(state.items, choices) : compareProducts(state.items, choices)
     if (next.reason) return toast(next.reason)
     if (next.items.length + next.parked.length > 302) return toast('Storage 已满，请先移除不用的家具')
     shoppingTrial = null
@@ -1507,12 +1552,33 @@ function action(value, el) {
   switch (a) {
     case 'products':
       return showProducts(id)
+    case 'liftStorage': {
+      const bed = shoppingTrial?.bed || shoppingTrial?.trials[0]?.piece
+      if (!view.has3d) return toast('需要 3D 视图才能查看床箱')
+      if (bedInfo(bed)?.storage) {
+        bed.showStorage = !bed.showStorage
+        state.overhead = false
+        state.mode = '3d'
+        view.updateScene()
+        view.reset()
+        ui()
+      }
+      return
+    }
+    case 'bedding':
+      if (shoppingTrial?.mattress) {
+        shoppingTrial.bed.showMattress = !shoppingTrial.bed.showMattress
+        view.updateItems()
+        ui()
+      }
+      return
     case 'tryProduct':
       return tryProducts(id)
     case 'backProducts':
     case 'stopProduct':
     case 'applyProduct':
       return finishProducts(a)
+    case 'addProduct':
     case 'storeProduct': {
       const [[room, p] = []] = selection(id)
       if (!p || id === 'home') return
@@ -1520,6 +1586,7 @@ function action(value, el) {
       if (state.items.length >= 302) return toast('Storage 已满，请先移除不用的家具')
       const piece = sample(p, room)
       changeRoom(room)
+      if (a === 'addProduct') return addPiece(piece)
       commit(() => {
         state.items.push({ ...piece, parked: true, hidden: true })
         state.tab = 'storage'
@@ -1769,6 +1836,9 @@ function action(value, el) {
       break
     case 'add':
       library()
+      break
+    case 'library':
+      library(Number(id))
       break
     case 'choose':
     case 'custom':
@@ -2287,8 +2357,24 @@ view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  if (params.get('angle') === '1' && view.has3d) {
+    state.overhead = false
+    view.reset()
+  }
   const shop = params.get('shop')
   if (shop === 'home') return action('tryProduct:home')
+  if (shop === 'mattress' && Object.hasOwn(bedrooms, state.room)) {
+    const frame = params.get('frame') || 'current'
+    const tab = 'mattress.' + state.room + '.' + frame
+    // A direct storage preview always starts in View and never applies a choice.
+    if (frame === 'customlift' && params.get('show') === 'storage' && view.has3d) {
+      shopTab = tab
+      tryProducts('pad.' + state.room + '.customlift.cabana')
+      if (shoppingTrial) action('liftStorage')
+      return
+    }
+    return showProducts(tab)
+  }
   if (Object.hasOwn(departments, shop)) return action('products:' + shop)
   if (state.room === 'second' && !studyPreview && Object.hasOwn(studies, params.get('ideas'))) {
     action('ideas:' + studySelection)

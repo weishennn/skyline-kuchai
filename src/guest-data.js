@@ -1,4 +1,5 @@
 import { catalog, roomIds, deskChoices } from './plan.js'
+import { guestPad } from './pad-sizes.js'
 
 // The visitor never imports the editor or accepts an endpoint, key or plan
 // from the address bar. Keep arbitrary family fields out of the renderer.
@@ -19,11 +20,18 @@ function piece(raw, index) {
   const [name, description, , , , form] = catalog[key]
   const item = { id: 'view-' + index, key, room, name, form, x, y, z, r, w, d, h, color, detail: description }
   if (key === 'desk' && Object.hasOwn(deskChoices, model)) item.model = model
+  if (form === 'bed' && typeof detail === 'string' && detail.startsWith('Mattress · ')) {
+    const size = guestPad(detail.slice('Mattress · '.length))
+    if (size && w >= size[0] && d >= size[1]) item.padSpec = size
+  }
   if (
     (key === 'queen' &&
       typeof detail === 'string' &&
-      /^Raised divan · (?:(20|25|29) cm base \+ )?(13|20|24\.13) cm mattress$/.test(detail)) ||
+      /^(Raised|Storage) divan · (?:(20|25|29|32|33|42\.5) cm base \+ )?(13|20|24\.13|25) cm mattress$/.test(
+        detail,
+      )) ||
     (key === 'washer' && (detail === 'Dryer' || detail === 'Washer dryer')) ||
+    (key === 'custom' && detail === 'Split AC · indoor unit') ||
     (key === 'sofa' && detail === 'Two-seat sofa') ||
     (key === 'slim' && detail === 'Hinged')
   )

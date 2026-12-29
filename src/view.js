@@ -2,7 +2,7 @@ import { buildDoors, updateDoors, doorPlan } from './doors.js'
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
-import { previewItems } from './placement.js'
+import { previewItems, isAC } from './placement.js'
 import * as T from 'three'
 import { buildInterior, balconySlider } from './interior.js'
 import { group, block, plane, shade, mat, furniture, cyl } from './models.js'
@@ -417,11 +417,15 @@ export function createView(stage, get) {
       }
       for (const g of items) {
         const i = g.userData.item
-        if (!mounted(i) || i.id === s.trial?.item.id) continue
+        const unit = isAC(i)
+        if ((!mounted(i) && !unit) || i.id === s.trial?.item.id) continue
         // Cut away wall-mounted furniture with its supporting wall.
         const face = i.r === 90 ? sa : i.r === 270 ? -sa : i.r === 0 ? ca : -ca
         g.visible =
-          i.id === s.selected || s.wall === 'high' || (s.wall === 'auto' && alt < 77 && face > 0.05 && !all)
+          i.id === s.selected ||
+          s.wall === 'high' ||
+          (unit && alt >= 77) ||
+          (s.wall === 'auto' && alt < 77 && face > 0.05 && !all)
       }
       updateDoors(doors3, s, alt)
       selection(!s.trial && s.items.find((i) => i.id === s.selected))
@@ -463,7 +467,16 @@ export function createView(stage, get) {
   }
   function thumb(key, sample) {
     const cacheKey = sample
-      ? JSON.stringify([key, sample.w, sample.d, sample.h, sample.color, sample.detail])
+      ? JSON.stringify([
+          key,
+          sample.w,
+          sample.d,
+          sample.h,
+          sample.color,
+          sample.detail,
+          sample.mattress,
+          sample.showMattress,
+        ])
       : key
     if (cache.has(cacheKey)) return cache.get(cacheKey)
     if (!renderer) return ''
@@ -518,6 +531,12 @@ export function createView(stage, get) {
     az = { kitchen: 149, foyer: 149, third: 204, second: 20, all: 12, living: 33, dining: 30 }[room] ?? 29
     alt = { all: 66, living: 41, dining: 49, third: 56, second: 55, master: 49 }[room] ?? 42
     if (get().shopping && room === 'kitchen') az = 26
+    if (room === 'second' && get().items.some((i) => i.room === room && isAC(i) && !i.hidden)) az = -26
+    const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
+    if (lifted) {
+      az = lifted.r - 41
+      alt = 36
+    }
     if (get().shopping && room === 'yard') {
       az = 73
       alt = 50
@@ -691,6 +710,16 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         )
       return `<g transform="translate(${a} ${b}) scale(${r / 22})">${out}</g>`
     }
+    if (isAC(i))
+      return draw(
+        85,
+        23,
+        rect(0, 0, 85, 23, '#f7f6f0', 4, ink) +
+          rect(0, -3, 74, 9, '#727a7c', 1.5) +
+          shape('M-36 -4.5H36M-36 -1.5H36M-19 -7V1M0 -7V1M19 -7V1', 'none', '#dfe4e3') +
+          rect(0, 8, 75, 3, '#454f52', 1.5) +
+          rect(29, 4, 5, 1.7, '#429d9d', 0.8),
+      )
     switch (i.form) {
       case 'glass':
         return draw(

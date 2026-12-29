@@ -14,7 +14,7 @@ test('MALM 165 uses the fixed L and requested seven pieces with ten cm to spare 
   ])
   assert.deepEqual(masterFit(items), { width: 310, needed: 300, shortfall: 0 })
   assert.deepEqual(
-    items.filter((i) => i.room === 'master').map((i) => [i.key, i.w, i.d, i.h]),
+    items.filter((i) => i.room === 'master' && !i.gift).map((i) => [i.key, i.w, i.d, i.h]),
     [
       ['magnus', 150, 70, 74],
       ['regular', 70, 70, 132],

@@ -1,6 +1,8 @@
 import { premiumFitting } from './fittings.js'
 import { refrigerator, laundry } from './appliances.js'
+import { splitAC } from './aircon.js'
 import { dressedBed } from './linens.js'
+import { padSize } from './pad-sizes.js'
 import { studioFurniture } from './studio.js'
 import * as T from 'three'
 import { potPlant } from './styling.js'
@@ -721,11 +723,12 @@ export function furniture(parent, i, decor = true) {
   const p = group(g),
     f = i.form,
     c = i.color
-  const [w, d, h] = basic[f] || i.original || [i.w, i.d, i.h]
+  const aircon = i.key === 'custom' && i.detail === 'Split AC · indoor unit'
+  const [w, d, h] = aircon ? [85, 23, 29] : basic[f] || i.original || [i.w, i.d, i.h]
   p.scale.set(i.w / w, i.h / h, i.d / d)
   const custom = studioFurniture(g, i, decor)
   if (custom) p.removeFromParent()
-  else if (f === 'bed') dressedBed(p, i, decor)
+  else if (f === 'bed') dressedBed(p, { ...i, padSpec: i.padSpec || padSize(i.mattress) }, decor)
   else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120, i)
   else if (f === 'desk') workstation(p, c, decor, i)
   else if (f === 'sofa') couch(p, c, decor, i.detail === 'Two-seat sofa' ? 2 : 3)
@@ -737,6 +740,7 @@ export function furniture(parent, i, decor = true) {
   else if (f === 'tv') television(p, c, decor)
   else if (f === 'fridge') refrigerator(p, i)
   else if (f === 'washer') laundry(p, i)
+  else if (aircon) splitAC(p)
   else if (f === 'plant') potPlant(p, c)
   else if (!premiumFitting(p, i, decor)) simple(p, f, c)
   if (i.y === 0) {

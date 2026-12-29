@@ -1,6 +1,9 @@
 import { products, priceOf, sonyOffer } from './catalogue-my.js'
 import { homeSet, listingUrl, listingProduct, previewProduct, compareProducts } from './shopping.js'
 import { imperial } from './units.js'
+import { mattressPanel, savedPad, mattressStrip, liftButton } from './mattress-panel.js'
+import { bedrooms } from './bed-pairing.js'
+import { padProduct } from './mattress-products.js'
 
 export const departments = {
   saved: '已存链接',
@@ -10,6 +13,7 @@ export const departments = {
   living: '客厅',
   kitchen: '冰箱',
   yard: '洗烘',
+  mattress: '床垫',
 }
 const money = (n) => 'RM ' + n.toLocaleString('en-MY')
 const price = (p) => (p ? money(priceOf(p)) + (p.from ? ' 起' : '') : '价格待确认')
@@ -21,14 +25,17 @@ export function selection(id) {
   return item?.rooms.includes(room) ? [[room, item]] : []
 }
 
-export function market(tab, items, editing, { esc, thumb, roomName }) {
+export function market(channel, items, editing, { esc, thumb, roomName }) {
+  const [tab, room, source] = channel.split('.')
   const link = (url, title) =>
     `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(title)} ↗</a>`
   const saved = items.filter((i) => listingUrl(i))
+  const savedPads = items.filter((i) => padProduct(i))
+  const padTab = Object.hasOwn(bedrooms, tab) ? 'mattress.' + tab : 'mattress'
   const menus = Object.entries(departments)
     .map(
       ([room, label]) =>
-        `<button data-a="products:${room}" aria-pressed="${tab === room}">${label}${room === 'saved' ? ' · ' + saved.length : ''}</button>`,
+        `<button data-a="products:${room === 'mattress' ? padTab : room}" aria-pressed="${tab === room}">${label}${room === 'saved' ? ' · ' + (saved.length + savedPads.length) : ''}</button>`,
     )
     .join('')
   const card = (i, p, t) => {
@@ -55,9 +62,10 @@ export function market(tab, items, editing, { esc, thumb, roomName }) {
           : ''
       }
       <div class="offer-actions">${link(url, '商品链接')}
+      ${p?.frame && Object.hasOwn(bedrooms, i.room) ? `<button data-a="products:mattress.${i.room}.${p.frame}">配床垫</button>` : ''}
       ${
         t
-          ? `${editing ? `<button data-a="storeProduct:${id}" title="保存至 Storage">收起备用</button>` : ''}
+          ? `${editing ? `<button data-a="addProduct:${id}" title="保留原件，额外加一件">单独添加</button><button data-a="storeProduct:${id}" title="保存至 Storage">收起备用</button>` : ''}
       <button class="try" data-a="tryProduct:${id}" ${t.reason ? 'disabled' : ''}>${t.reason ? '位置冲突' : '试摆'}</button>`
           : ''
       }</div>
@@ -90,16 +98,18 @@ export function market(tab, items, editing, { esc, thumb, roomName }) {
     ${
       tab === 'saved'
         ? `<p>这里列出家具和 Storage 里保存的链接。到 Edit 选择家具可修改链接。选择上方房间看更多商品。</p>
-      <div class="offer-grid">${saved.map((i) => card(i, listingProduct(i))).join('') || '<p>还没有已存的商品链接。</p>'}</div>`
+      <div class="offer-grid">${saved.map((i) => card(i, listingProduct(i))).join('') + savedPads.map((i) => savedPad(i, { esc, thumb, roomName, link })).join('') || '<p>还没有已存的商品链接。</p>'}</div>`
         : ''
     }
     ${banner}
-    ${tab !== 'saved' ? `<p>按宽 × 深 × 高显示，按当前摆位试算。试摆不会保存，应用时会把原件移入 Storage。${tab === 'master' ? '双桌或双椅只试换左边一件。' : ''}${grouped.has('床架') ? '床架尺寸不含床垫。' : ''}</p>` : ''}
+    ${tab === 'mattress' ? mattressPanel(items, room, source, { esc, thumb, link }) : tab !== 'saved' ? `<p>按宽 × 深 × 高显示，按当前摆位试算。试摆不会保存，应用时会把原件移入 Storage。${tab === 'master' ? '双桌或双椅只试换左边一件。' : ''}</p>` : ''}
+    ${grouped.has('床架') ? `<div class="pad-entry"><span>床架单价不含床垫</span>${tab === 'second' ? '<button data-a="products:mattress.second.customlift">试配封闭上掀床</button>' : ''}<button data-a="products:${padTab}">为现有床架选床垫 →</button></div>` : ''}
     ${sections}
     <p class="shop-note">马来西亚参考价 · 2026-12-29 · 未含运费及安装。起价可能对应其他规格，请在商品页核对所选款式、库存和结账价。3D 外观为示意，购买前请实测净空、柜门、通风及水电位置。</p>
     </div>`
 }
 export function previewBar(trial, editing, esc, room) {
+  if (trial.mattress) return mattressStrip(trial, editing, esc)
   const first = trial.trials[0]
   const multiple = trial.trials.length > 1
   const clearance = trial.trials.find((t) => t.room === room && (t.warning || t.note))
@@ -122,7 +132,7 @@ export function previewBar(trial, editing, esc, room) {
       esc(first.warning || first.note || first.product.size.join(' × ') + ' cm') +
       '</small>'
   return `<div><strong>${esc(title)}</strong>${sub}</div><div class="preview-actions">
-    <button data-a="backProducts">返回清单</button>
+    <button data-a="backProducts">返回清单</button>${multiple ? '' : liftButton(first.piece)}
     <button data-a="stopProduct">退出试摆</button>
     ${editing ? '<button class="try" data-a="applyProduct">应用并保存</button>' : '<button class="try" data-a="editMode">进入 Edit</button>'}</div>`
 }
