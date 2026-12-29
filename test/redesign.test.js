@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box, make, preset, problems, rects, walls } from '../src/plan.js'
+import { legacyHome } from './fixtures/legacy-homes.js'
+import { box, make, problems, rects, walls } from '../src/plan.js'
 import {
   bedSwap,
   clearances,
@@ -23,7 +24,7 @@ test('Queen auto-fit uses the clear bay after either removing or storing MALM', 
   const shell = structuredClone(walls)
   for (const mode of ['solo', 'twin'])
     for (const remove of [true, false]) {
-      const items = preset(mode)
+      const items = legacyHome(mode)
       if (remove) items.splice(items.indexOf(masterBed(items)), 1)
       else stash(masterBed(items))
       const before = structuredClone(items)
@@ -46,7 +47,7 @@ test('Queen auto-fit uses the clear bay after either removing or storing MALM', 
 })
 
 test('Repeated swaps reuse stored beds and keep both headboard and other furniture in place', () => {
-  const items = preset('twin')
+  const items = legacyHome('twin')
   const old = masterBed(items)
   const rest = structuredClone(items.filter((i) => i !== old))
   for (const key of ['queen', 'malm', 'queen', 'malm']) {
@@ -68,7 +69,7 @@ test('Repeated swaps reuse stored beds and keep both headboard and other furnitu
 })
 
 test('A late screen upgrade respects saved layouts, custom pieces, hidden showers and subsequent deletions', () => {
-  const legacy = preset('twin').filter((i) => i.key !== 'glass')
+  const legacy = legacyHome('twin').filter((i) => i.key !== 'glass')
   stash(masterBed(legacy))
   const custom = make('custom', 'bath', 62, 680, 0, { w: 16, d: 14, h: 82 })
   legacy.push(custom)
@@ -91,7 +92,7 @@ test('A late screen upgrade respects saved layouts, custom pieces, hidden shower
 })
 
 test('Wall faces bound the usable floor and both shower panels have a walkable side opening', () => {
-  const items = preset('shell')
+  const items = legacyHome('shell')
   const [a, t, b, v] = rects('master')[0]
   const shared = walls.find((w) => w.v && w.ids.includes('master') && w.ids.includes('second'))
   assert.deepEqual([b - a, v - t, shared.t], [310, 320, 18])
@@ -153,7 +154,7 @@ function editor(items, room = 'master') {
 
 test('Blocked rotations stay editable. A legal drag saves once after either a drag, Move or Storage', () => {
   for (const path of ['direct', 'move', 'storage']) {
-    const items = preset('twin')
+    const items = legacyHome('twin')
     const bed = masterBed(items)
     if (path === 'storage') stash(bed)
     const snapshot = structuredClone(items)
@@ -180,7 +181,7 @@ test('Blocked rotations stay editable. A legal drag saves once after either a dr
 })
 
 test('A newly added draft can rotate through a conflict, be cancelled, saved by tap or stored even if oversized', () => {
-  const items = preset('twin')
+  const items = legacyHome('twin')
   stash(masterBed(items))
   const { mover, state, history } = editor(items)
   const q = make('queen', 'master', 0, 0)
@@ -210,7 +211,7 @@ test('A newly added draft can rotate through a conflict, be cancelled, saved by 
 })
 
 test('Direct angle choices and a pinch interruption preserve the preview without saving a partial drag', () => {
-  const items = preset('twin')
+  const items = legacyHome('twin')
   const bed = masterBed(items)
   const { mover, state, nodes, history, pointer } = editor(items)
   const before = structuredClone(items)
@@ -234,7 +235,7 @@ test('Direct angle choices and a pinch interruption preserve the preview without
 })
 
 test('Storing a blocked dimension edit retains the new size and the original return point', () => {
-  const items = preset('twin')
+  const items = legacyHome('twin')
   const bed = masterBed(items)
   const { mover, state, history } = editor(items)
   const { x, z } = bed
@@ -248,7 +249,7 @@ test('Storing a blocked dimension edit retains the new size and the original ret
 })
 
 test('Storing an obstructed bed swap leaves the existing bed in its room', () => {
-  const items = preset('twin')
+  const items = legacyHome('twin')
   const original = masterBed(items)
   const { next, proposal } = bedSwap(original, items)
   const { mover, state } = editor(items)

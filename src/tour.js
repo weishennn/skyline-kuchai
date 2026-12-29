@@ -128,7 +128,8 @@ export function createTour(state, view, { leave, toast, closePop }) {
       bath2: 210,
       balcony: 180,
       hall: -90,
-      yard: 0,
+      // The open utility door sits just north of the entrance.
+      yard: 180,
     }
     const yaw = angles[id] ?? 0
     state.walk = {
@@ -147,6 +148,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
           bath: -25,
           bath2: -25,
           kitchen: -17,
+          yard: -54,
         }[id] ?? -12) * radians,
       room: null,
     }

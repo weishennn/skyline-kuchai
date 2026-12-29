@@ -25,6 +25,8 @@ test('each visit opens in View and only deliberate switching enables editing', (
     'restart',
     'preset',
     'applyStudy',
+    'storeProduct',
+    'applyProduct',
     'shareFamily',
     'futureEdit',
   ]
@@ -33,6 +35,8 @@ test('each visit opens in View and only deliberate switching enables editing', (
     for (const action of commands) assert.equal(access.allows(action), editable, action)
     for (const action of [
       'walk',
+      'products',
+      'tryProduct',
       '3d',
       '2d',
       'measure',
@@ -45,6 +49,20 @@ test('each visit opens in View and only deliberate switching enables editing', (
     ])
       assert.ok(access.allows(action))
     assert.equal(state.room, 'second')
+    assert.equal(access.allowsPreview('applyProduct'), editable)
+    for (const command of [
+      'storeProduct',
+      'products',
+      'item',
+      'move',
+      'delete',
+      'undo',
+      'redo',
+      'restoreVersion',
+    ])
+      assert.equal(access.allowsPreview(command), false)
+    for (const command of ['walk', 'room', 'backProducts', 'stopProduct', 'editMode'])
+      assert.equal(access.allowsPreview(command), true)
     assert.equal(state.mode, '2d')
     assert.deepEqual(state.items, [{ key: 'queen', x: 100, z: 130 }])
   }

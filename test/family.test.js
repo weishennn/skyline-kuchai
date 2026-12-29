@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preset, problems, box, masterFit, make, duoListing, rects } from '../src/plan.js'
+import { defaultHome, problems, box, masterFit, make, duoListing, rects } from '../src/plan.js'
 import { bedSwap, masterGap, safeItems, violation } from '../src/placement.js'
 import { isWalkable, moveWalker } from '../src/walk.js'
 import { familyAPI, familyConnection, familyPlan, familySync } from '../src/cloud.js'
 import { familyCache } from '../src/family-ui.js'
 
 test('MALM 165 uses the fixed L and requested seven pieces with ten cm to spare along the window', () => {
-  const items = preset('malm165')
+  const items = defaultHome()
   assert.deepEqual(rects('master'), [
     [10, 54, 320, 374],
     [10, 374, 210, 499],
@@ -38,7 +38,7 @@ test('MALM 165 uses the fixed L and requested seven pieces with ten cm to spare 
   assert.deepEqual(box(fit), [115, 217, 320, 373])
 })
 test('a 44 cm walker can reach both tucked chairs from the foyer, but cannot pass behind them in use', () => {
-  const items = preset('malm165'),
+  const items = defaultHome(),
     chairs = items.filter((i) => i.room === 'master' && i.form === 'chair')
   const [left, top] = box(items.find((i) => i.key === 'malm165'))
   assert.equal(left - box(items.find((i) => i.key === 'cabinet'))[2], 62)
@@ -62,7 +62,7 @@ test('a 44 cm walker can reach both tucked chairs from the foyer, but cannot pas
   assert.ok(moveWalker([83, 445], 0, -260.5, items)[1] > 210)
 })
 test('the middle room fits a 65.5 cm Duo base at low height alongside the queen, desk and cupboard', () => {
-  const items = preset('malm165').filter((i) => i.room === 'second')
+  const items = defaultHome().filter((i) => i.room === 'second')
   const get = (key) => items.find((i) => i.key === key)
   const c = get('duov3')
   assert.equal(c.url, duoListing)
@@ -144,7 +144,7 @@ test('fresh visitors join automatically and renew a timed-out session without lo
   )
 })
 test('shared snapshots include only selected shopping URLs', () => {
-  const items = preset('malm165')
+  const items = defaultHome()
   items[0].url = 'https://example.org/private'
   items[1].url = 'https://shopee.com.my/product/id?tracking=testing#fragment'
   const shared = familyPlan(JSON.stringify({ version: 4, items, layout: 'malm165', dirty: true }))

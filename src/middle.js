@@ -233,7 +233,9 @@ export function fitStudy(items, id) {
     if (matches.length !== 1) return null
     const current = matches[0]
     if (current.key !== next.key) return null
-    replace.set(current, { ...next, id: current.id })
+    const keepLink = current.url && (['cfdrawer','duov3'].includes(next.key) ||
+      (next.name===current.name && next.w===current.w && next.d===current.d))
+    replace.set(current, { ...next, id: current.id, ...(keepLink ? {url:current.url} : {}) })
   }
   const updated = items.map((i) => replace.get(i) ?? i)
   return problems(updated).length ? null : updated

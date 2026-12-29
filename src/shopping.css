@@ -1,0 +1,358 @@
+.product-browser {
+  padding: 0 12px;
+  height: 44px;
+  font-size: 13px;
+  gap: 7px;
+  color: #844422;
+}
+.product-browser b {
+  color: #aa471c;
+  background: var(--tint);
+  font-size: 11px;
+  min-width: 21px;
+  padding: 3px 5px;
+  border-radius: 20px;
+}
+.product-browser svg.lucide {
+  width: 16px;
+}
+#dialog:has(.market) {
+  width: min(888px, 96vw);
+  max-width: 96vw;
+  scrollbar-gutter: stable;
+}
+#dialog:has(.market) .bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: white;
+  padding-block: 7px;
+  height: 54px;
+}
+#dialog:has(.market) .content {
+  padding-top: 0;
+}
+.market {
+  line-height: 1.5;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.market .departments {
+  position: sticky;
+  top: 54px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 12px 0;
+  background: white;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+.market button,
+#shop-preview button,
+.market .offer-actions a {
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--soft);
+  min-height: 36px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.market button:hover,
+#shop-preview button:hover,
+.market .offer-actions a:hover {
+  background: #eae4db;
+}
+.market button[aria-pressed='true'] {
+  background: #2d322e;
+  color: white;
+}
+.market .try,
+#shop-preview .try {
+  background: #b54d23;
+  color: white;
+}
+.market .try:hover,
+#shop-preview .try:hover {
+  background: #923c1b;
+}
+.market button:disabled {
+  background: #eee;
+  color: #74736f;
+  cursor: default;
+}
+.market .offer-actions a {
+  background: #f9ece4;
+  color: #99401e;
+  margin-right: auto;
+}
+.market .offer-actions a:hover {
+  background: #f6dfd1;
+}
+.market p {
+  line-height: 1.55;
+  margin: 9px 0;
+}
+.market small,
+#shop-preview small {
+  font-size: 12px;
+  color: #696e66;
+  font-weight: 450;
+}
+.market h3 {
+  font-size: 16px;
+  margin: 18px 0 9px;
+}
+.offer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.offer {
+  border: 1px solid #e5e2dc;
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.offer-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.offer-info img {
+  flex: none;
+  background: #f7f6f2;
+  border-radius: 11px;
+  object-fit: contain;
+}
+.offer-info h4 {
+  font-size: 15px;
+  margin: 2px 0;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.offer-info strong {
+  color: #ac431b;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.offer-size {
+  font-size: 12px;
+  color: #60635e;
+}
+.market .offer p {
+  font-size: 12px;
+}
+.offer-fit {
+  background: #eef6f1;
+  color: #2b5e48;
+  margin-top: auto;
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+}
+.offer-fit.blocked {
+  background: #fbefeb;
+  color: #963d2b;
+}
+.offer-fit.tight {
+  background: #faf3dd;
+  color: #775007;
+}
+.offer-actions,
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.offer-actions {
+  padding-top: 12px;
+}
+.market .home-set {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #283830;
+  color: white;
+  padding: 18px 20px;
+  border-radius: 14px;
+  justify-content: space-between;
+  margin: 14px 0;
+}
+.market .home-set p {
+  margin: 4px 0 0;
+  color: #dee5dd;
+  font-size: 12px;
+}
+.home-set strong {
+  font-size: 15px;
+}
+.home-set button {
+  color: #233b2c;
+}
+.market .shop-note {
+  margin-top: 18px;
+  font-size: 12px;
+}
+.shopping-preview
+  :is(aside, header .actions, #hint, .product-browser, [data-a='settings'], [data-a='expand']),
+.walking #shop-preview {
+  display: none !important;
+}
+#shop-preview:not([hidden]) {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 4px 26px #34221120;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 14px;
+  width: max-content;
+  max-width: calc(100% - 22px);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.45;
+  z-index: 3;
+}
+#shop-preview small {
+  display: block;
+  margin-top: 3px;
+}
+#shop-preview:not([hidden]) .preview-actions {
+  flex-shrink: 0;
+}
+@media (max-width: 1000px) {
+  .product-browser {
+    height: 36px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .top-left {
+    gap: 5px;
+  }
+}
+@media (max-width: 720px) {
+  #dialog:has(.market) {
+    scrollbar-gutter: auto;
+  }
+  #dialog:has(.market) .content {
+    padding-inline: 12px;
+  }
+  .market .departments {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 7px 0;
+  }
+  .market .departments button {
+    font-size: 12px;
+    padding: 0 7px;
+    min-height: 35px;
+  }
+  .offer-grid {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .offer {
+    padding: 12px;
+  }
+  .offer-info {
+    gap: 11px;
+  }
+  .market .home-set {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px;
+  }
+  .market .home-set button {
+    width: 100%;
+  }
+  .market .offer-actions a,
+  .market .offer-actions button,
+  #shop-preview button {
+    padding: 0 9px;
+    font-size: 12px;
+    min-height: 39px;
+  }
+  #shop-preview:not([hidden]) {
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    padding: 10px;
+    bottom: calc(9px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 510px) {
+  #dialog:has(.market) .bar,
+  .market .departments {
+    position: static;
+  }
+  .product-browser span {
+    display: none;
+  }
+  #shop-preview:not([hidden]) {
+    bottom: 4px;
+    padding: 5px 8px;
+    flex-direction: row;
+    gap: 5px;
+  }
+  #shop-preview button {
+    padding: 0 7px;
+  }
+}
+/* Keep both plan axes at the same scale above the preview controls. */
+.shopping-preview:not(.walking) #stage {
+  bottom: 87px;
+}
+#shop-preview .preview-rooms {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin-top: 3px;
+}
+#shop-preview .preview-rooms button {
+  padding: 0 10px;
+  min-height: 32px;
+  font-size: 12px;
+}
+#shop-preview .preview-rooms button[aria-pressed='true'] {
+  background: #283830;
+  color: white;
+}
+.shopping-preview :is(.tools, .zoom) {
+  bottom: 111px;
+}
+@media (max-width: 720px) {
+  .shopping-preview:not(.walking) #stage {
+    bottom: calc(145px + env(safe-area-inset-bottom));
+  }
+  .shopping-preview :is(.tools, .zoom) {
+    bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 510px) {
+  .shopping-preview:not(.walking) #stage {
+    bottom: 70px;
+  }
+  .shopping-preview :is(.tools, .zoom) {
+    bottom: 73px;
+  }
+  #shop-preview .preview-rooms button {
+    padding: 0 6px;
+    min-height: 28px;
+  }
+}

@@ -20,7 +20,7 @@ const css =
   fonts +
   (guest
     ? ['style', 'mobile-walk', 'dimensions', 'guest']
-    : ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle', 'access']
+    : ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle', 'access', 'shopping']
   )
     .map((name) => read('src/' + name + '.css', 'utf8'))
     .join('\n')

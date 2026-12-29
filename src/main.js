@@ -75,15 +75,12 @@ import {
   modelKey,
   types,
   make,
-  preset,
+  defaultHome,
   round,
   size,
   box,
   problems,
   parseSizes,
-  furnished,
-  studio,
-  masterFit,
 } from './plan.js'
 import { createTray, shortLandscape, phone, pinchPair } from './mobile.js'
 import { createMover } from './redesign.js'
@@ -110,6 +107,9 @@ import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
 import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
 import { dimensionOverlay } from './dimensions.js'
 import { roomLabels } from './room-labels.js'
+import { sharedProductUrl } from './products.js'
+import { listingUrl, compareProducts, sample } from './shopping.js'
+import { departments, market, selection, previewBar } from './shopping-ui.js'
 import { createAccess } from './access.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
@@ -237,23 +237,24 @@ const stage = $('#stage'),
   side = $('#sidebar'),
   dialog = $('dialog'),
   pop = $('#popover')
-const layouts = {
-  malm165: 'MALM 165',
-  twin: 'Twin studio',
-  solo: 'Solo studio',
-  roomy: 'Twin · Queen',
-  home: 'Furnished home',
-  entry: 'Door-side desk',
-  plan: 'Single desk',
-  aisle: 'Clear aisle',
-  compact: 'Compact desks',
-  split: 'Split setup',
-  shell: 'Developer shell',
-}
+// Keep old version identifiers readable without offering layout replacement.
+const layoutIds = [
+  'malm165',
+  'twin',
+  'solo',
+  'roomy',
+  'home',
+  'entry',
+  'plan',
+  'aisle',
+  'compact',
+  'split',
+  'shell',
+]
 const state = {
   room: 'master',
   layout: 'malm165',
-  items: preset('malm165'),
+  items: defaultHome(),
   overhead: true,
   labels: false,
   mode: '3d',
@@ -281,28 +282,13 @@ let studySelection =
 const offline = !!document.body.dataset.startRoom
 const { connection, home: familyURL, previous: oldFamily } = workspace(offline)
 let family, initial
-const olderKey = offline ? 'skyline-kuchai-bedroom2-study-v1' : 'skyline-kuchai-v1'
-const furnishedKey = offline ? 'skyline-kuchai-furnished-offline-v1' : 'skyline-kuchai-furnished-v1'
-const previous = !connection && params.get('project') === 'previous'
-const former = !connection && params.get('project') === 'furnished'
-const oldStudio = !connection && params.get('project') === 'studio'
-const studioKey = offline ? 'skyline-kuchai-studio-offline-v1' : 'skyline-kuchai-studio-v1'
 const storeKey = studyPreview
   ? 'skyline-second-preview-v1-' + studyPreview
   : connection
     ? 'skyline-family-' + (connection.key || 'home-v1')
-    : previous
-      ? olderKey
-      : former
-        ? furnishedKey
-        : oldStudio
-          ? studioKey
-          : offline
-            ? 'skyline-malm165-offline'
-            : 'skyline-malm165'
-let hasEarlier = false,
-  hasStudio = false,
-  hasFurnished = false
+    : offline
+      ? 'skyline-malm165-offline'
+      : 'skyline-malm165'
 let local = true,
   undo = [],
   redo = [],
@@ -322,7 +308,7 @@ function restore(data) {
     ![1, 2, 3, 4].includes(version) ||
     !Array.isArray(items) ||
     items.length > 302 ||
-    !Object.keys(layouts).includes(layout)
+    !layoutIds.includes(layout)
   )
     throw Error('Invalid file')
   const used = new Set()
@@ -345,7 +331,7 @@ function restore(data) {
       name: i.name.slice(0, 80),
       color: i.color,
       detail: String(i.detail || '').slice(0, 110),
-      url: url(i.url),
+      url: listingUrl(i),
       w: i.w,
       d: i.d,
       h: i.h,
@@ -355,12 +341,7 @@ function restore(data) {
       gift: !!i.gift,
     })
   })
-  const original =
-    version === 1 &&
-    layout === 'plan' &&
-    !parsed.dirty &&
-    valid.some((i) => i.room === 'master' && i.key === 'desk' && i.x === 250 && i.z === 95)
-  state.items = original ? preset(layout) : safeItems(withScreens(valid, version))
+  state.items = safeItems(withScreens(valid, version))
   state.dirty = !!parsed.dirty
   state.layout = layout
   state.selected = null
@@ -368,9 +349,6 @@ function restore(data) {
 if (studyPreview)
   state.items = state.items.filter((i) => i.room !== 'second').concat(studyItems(studyPreview))
 try {
-  hasStudio = !!localStorage.getItem(studioKey)
-  hasEarlier = !!localStorage.getItem(olderKey)
-  hasFurnished = !!localStorage.getItem(furnishedKey)
   const saved = connection
     ? familyCache(localStorage, storeKey, connection.key ? null : oldFamily)
     : localStorage.getItem(storeKey)
@@ -380,10 +358,6 @@ try {
     restore(JSON.stringify(record.plan))
     initial = record
   } else if (saved) restore(saved)
-  else if (former || previous || oldStudio) {
-    state.layout = previous ? 'plan' : former ? 'home' : 'twin'
-    state.items = preset(state.layout)
-  }
 } catch {
   local = false
 }
@@ -402,23 +376,27 @@ function toggleDrawer(open) {
   deskPreview.drawerOpen = open && !issue
   previewSeat = chair || null
 }
+let shoppingTrial = null,
+  shopTab = 'saved',
+  shopScroll = 0
+// The camera and walking controller see the same trial. Saving, undo and
+// family sync always read the real items, even if the tab closes mid-preview.
+const rendered = new Proxy(state, {
+  get(target, key) {
+    if (key === 'shopping') return !!shoppingTrial
+    return key === 'items' && shoppingTrial ? shoppingTrial.items : target[key]
+  },
+})
 const view = createView(stage, () =>
   deskPreview && !state.trial && state.mode !== 'walk' && deskPreview.id === state.selected
     ? { ...state, items: state.items.map(previewItem) }
-    : state,
+    : rendered,
 )
 const tray = createTray({ closePop })
 let step = 1
 const mover = createMover(state, view, { commit, changeTool, toast, ui })
-const tour = createTour(state, view, { leave: leaveWalk, toast, closePop })
+const tour = createTour(rendered, view, { leave: leaveWalk, toast, closePop })
 let previousMode = '3d'
-let savedEditor = null
-function restoreEditor() {
-  if (!savedEditor) return
-  Object.assign(state, savedEditor)
-  savedEditor = null
-  $('#walkPreview').hidden = true
-}
 function startWalk(room = state.room) {
   if (!view.has3d || state.mode === 'walk') return
   previousMode = state.mode
@@ -443,7 +421,6 @@ function leaveWalk(mode = previousMode) {
   if (state.mode !== 'walk') return
   quiet(false)
   tour.exit()
-  restoreEditor()
   state.mode = mode
   changeTool('select')
   view.updateScene()
@@ -512,6 +489,7 @@ function history(back) {
 }
 function changeRoom(room) {
   tray.browse()
+  if (shoppingTrial) state.overhead = !['living', 'yard', 'kitchen'].includes(room)
   state.room = room
   state.selected = null
   state.tab = ['bath', 'bath2', 'kitchen'].includes(room) ? 'gift' : 'mine'
@@ -621,7 +599,6 @@ function itemRow(i) {
   )
 }
 function chairOption() {
-  if (state.layout !== 'malm165') return null
   const pieces = state.items.filter((i) => i.room === 'master' && !i.hidden)
   const pair = pieces.filter((i) => ['regular', 'small'].includes(i.key)).sort((a, b) => a.x - b.x)
   if (
@@ -658,31 +635,6 @@ function chairOption() {
       ' →</button></div>',
   }
 }
-function studioNotes() {
-  if (state.layout === 'malm165')
-    return '<div class="unplaced"><b>54 cm past the wardrobe</b>Both 150 cm desks fit the estimated 310 cm wall. Check for at least 300 cm on site. With both chairs tucked in, 47 cm remains behind them.</div>'
-  const alternate = state.layout === 'roomy',
-    solo = state.layout === 'solo'
-  const headline = alternate
-    ? '63.5 cm aisle · Queen frame'
-    : solo
-      ? 'One station · Two floor cases'
-      : 'Two 150 cm desks · Tight fit'
-  const text = alternate
-    ? '156 × 205 cm queen and 40 cm shallow storage. The MALM and PAX stay in Storage. With both chairs tucked 26 cm under the desks, there is 47 cm to pass behind them. Pulling one out blocks the path.'
-    : (solo
-        ? 'One MAGNUS Pro and two LANESUND cases.'
-        : '310 cm window wall, 4 cm on each side and 2 cm between desks.') +
-      ' The chairs tuck under the desks. Only 3.5 cm of pull-back before the bed.'
-  return (
-    '<div class="unplaced"><b>' +
-    headline +
-    '</b>' +
-    text +
-    (alternate ? '<button class="text-link" data-a="preset:twin">Compare MALM + PAX</button>' : '') +
-    '</div>'
-  )
-}
 function roomNotes(room) {
   const desk =
     room === 'second' &&
@@ -702,63 +654,12 @@ function roomNotes(room) {
       '</div>'
     )
   }
-  if (state.layout === 'malm165' && room === 'second')
-    return '<div class="unplaced"><b>TTRacing Duo V3 · RM399</b>65.5 cm base, low armrests. There is 33.25 cm to pull back before the cupboard. <a href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726" target="_blank" rel="noreferrer">View chair ↗</a></div>'
-  if (studio(state.layout) && (room === 'master' || room === 'all')) return studioNotes()
-  if (studio(state.layout) && room === 'second')
-    return '<div class="unplaced"><b>60 cm beside the bed</b>The 160 cm UTMANING stays by the window with a 48 × 51 cm desk chair.</div>'
-  const n = {
-    master: [
-      '62 cm beside the bed',
-      'Both LANESUND cabinets fit here with their doors closed. PAX is in Storage.',
-    ],
-    second:
-      state.layout === 'home'
-        ? [
-            '60 cm beside the bed',
-            'The chair sits left of the bed with 28 cm of pull-back. The foot gap is only 31 cm.',
-          ]
-        : [
-            '77 cm from bed to desk',
-            'The chair has 17 cm of pull-back from the tucked position. Leave space for the curtains.',
-          ],
-    third: [
-      '60 cm beside the bed',
-      'The gap at the foot is 49 cm. Tuck the stool under the writing table to walk past.',
-    ],
-    living: [
-      'Facing the sofa',
-      'The television rests on a 50 cm cabinet. The space between sofa and cabinet is 168 cm.',
-    ],
-    dining: [
-      'Four places',
-      'The right-hand aisle is about 78 cm with the chairs in their starting positions.',
-    ],
-    all: [
-      'Furnished home',
-      'Both queen beds fit in the model. PAX is in Storage so the path to the master desk stays clear.',
-    ],
-  }[room]
-  return n
-    ? '<div class="unplaced"><b>' +
-        n[0] +
-        '</b>' +
-        n[1] +
-        (room === 'second'
-          ? '<button class="text-link" data-a="preset:' +
-            (state.layout === 'home' ? 'entry' : 'home') +
-            '">Try ' +
-            (state.layout === 'home' ? 'door-side' : 'window') +
-            ' desk</button>'
-          : '') +
-        '</div>'
-    : ''
+  return ''
 }
 function ui() {
   uiMode()
   $('#roomName').textContent = roomName(state.room)
-  $('#layoutName').textContent =
-    (studyPreview ? '试摆 · ' + studies[studyPreview].tab : layouts[state.layout]) + (state.dirty ? ' •' : '')
+  $('#product-count').textContent = state.items.filter((i) => listingUrl(i)).length
   $('[data-a="undo"]').disabled = !access.editing || !undo.length
   $('[data-a="redo"]').disabled = !access.editing || !redo.length
   const i = selected()
@@ -768,7 +669,11 @@ function ui() {
   }
   document.body.classList.toggle('editing', !!i)
   tray.sync(i?.id)
-  if (!access.editing) {
+  const strip = $('#shop-preview')
+  strip.hidden = !shoppingTrial
+  document.body.classList.toggle('shopping-preview', !!shoppingTrial)
+  strip.innerHTML = shoppingTrial ? previewBar(shoppingTrial, access.editing, esc, state.room) : ''
+  if (!access.editing || shoppingTrial) {
     side.replaceChildren()
     view.draw()
     return
@@ -807,53 +712,28 @@ function ui() {
   const issues = problems(here())
   const n = issues.length
   const showMaster = all() || state.room === 'master'
-  const single = showMaster && state.layout === 'plan' && !state.dirty
-  const { width, needed, shortfall } = masterFit()
   const gap = showMaster ? masterGap(state.items) : null
   const chairs = showMaster ? chairOption() : null
   const blocked = chairs && chairs.gap < 44
   const narrow = gap !== null && gap < 44
-  const studioView = showMaster && studio(state.layout)
   const compareDesk =
     state.room === 'second' && !storage && !isgift && list.find((i) => !i.hidden && deskChoices[i.key])
-  const alert = single || narrow || n > 0 || blocked
-  const review = single
-    ? '<span class="fit-info"><b>Two desks won’t fit</b><small>' +
-      needed +
-      ' cm needed · ' +
-      width +
-      ' cm available</small><small class="phone-fit">' +
-      shortfall +
-      ' cm short</small></span>'
-    : narrow
-      ? 'Narrow aisle · ' + lengthLabel(gap)
-      : blocked
-        ? 'Chairs · ' + lengthLabel(chairs.gap)
-        : n
-          ? n + ' fit issues'
-          : gap !== null
-            ? lengthLabel(gap) + ' foot gap'
-            : 'Check layout'
-  const notes = storage
-    ? ''
-    : compareDesk || (!isgift && furnished(state.layout) && !state.dirty)
-      ? roomNotes(state.room)
-      : !isgift && showMaster && !state.dirty
-        ? single
-          ? '<div class="unplaced"><b>Window wall · ' +
-            shortfall +
-            ' cm short</b>One 160 cm desk fits. This layout leaves out the second workstation and both LANESUND cabinets.</div>'
-          : state.layout === 'aisle'
-            ? '<div class="unplaced"><b>62 cm beside the bed</b>Both LANESUND cabinets are here. The wardrobe and second workstation are in Bedroom 2.</div>'
-            : ''
-        : ''
+  const alert = narrow || n > 0 || blocked
+  const review = narrow
+    ? 'Narrow aisle · ' + lengthLabel(gap)
+    : blocked
+      ? 'Chairs · ' + lengthLabel(chairs.gap)
+      : n
+        ? n + ' fit issues'
+        : gap !== null
+          ? lengthLabel(gap) + ' foot gap'
+          : 'Check layout'
+  const notes = compareDesk ? roomNotes(state.room) : ''
   const gapNote =
     narrow && !isgift
       ? '<div class="fit-warning">Only <b>' +
         gap +
-        ' cm</b> between the bed and PAX. The 44 cm walker cannot pass. <button class="text-link" data-a="preset:' +
-        (studioView ? 'roomy' : 'aisle') +
-        '">Try a wider aisle</button></div>'
+        ' cm</b> between the bed and PAX. The 44 cm walker cannot pass.</div>'
       : ''
   const lastList = side.querySelector('.list[data-list="' + state.tab + '-' + state.room + '"]')
   const scroll = lastList?.scrollTop || 0,
@@ -914,40 +794,7 @@ function ui() {
         icon('ChevronRight') +
         '</button>'
       : '') +
-    (studioView && mine
-      ? '<div class="studio-options">' +
-        [
-          ['malm165', 'MALM 165'],
-          ['twin', 'Twin'],
-          ['solo', 'Solo'],
-          ['roomy', 'Twin · Queen'],
-        ]
-          .map(
-            ([key, title]) =>
-              '<button data-a="preset:' +
-              key +
-              '" class="' +
-              (state.layout === key ? 'on' : '') +
-              '" ' +
-              (state.layout === key ? 'disabled' : '') +
-              '>' +
-              title +
-              '</button>',
-          )
-          .join('') +
-        '</div>'
-      : '') +
-    (mine && chairs
-      ? chairs.html
-      : studioView && mine && !state.dirty
-        ? '<div class="chair-gap">' +
-          (state.layout === 'malm165'
-            ? '82 cm desk to bed · 47 cm behind chairs'
-            : state.layout === 'roomy'
-              ? '91 cm desk to bed · 47 cm behind chairs'
-              : '52 cm desk to bed · 3.5 cm chair travel') +
-          '</div>'
-        : '') +
+    (mine && chairs ? chairs.html : '') +
     (list.length
       ? list.map(itemRow).join('')
       : '<div class="blank">' +
@@ -968,9 +815,6 @@ function ui() {
         '</div>') +
     notes +
     (storage ? '' : gapNote) +
-    (!furnished(state.layout) && !storage
-      ? '<button class="full-home" data-a="preset:home">' + icon('House') + 'View furnished home</button>'
-      : '') +
     (isgift && list.length
       ? '<div class="note">Red markers follow the show-unit stickers. Amber marks shower glass awaiting developer confirmation. Fixture sizes are estimates.</div>'
       : '') +
@@ -999,7 +843,7 @@ function field(k, label, n, min = 1, max = 1200) {
     k +
     '" name="' +
     k +
-    '" type="number" inputmode="decimal" step="0.1" min="' +
+    '" type="number" inputmode="decimal" step="any" min="' +
     min +
     '" max="' +
     max +
@@ -1163,7 +1007,7 @@ function detail(i) {
   }
   $('#edit').onsubmit = (e) => {
     e.preventDefault()
-    if (!access.editing) return
+    if (!access.editing || !validateListing(e.target.elements.url)) return
     const f = new FormData(e.target),
       dest = f.get('room')
     const changed = {
@@ -1174,7 +1018,7 @@ function detail(i) {
       d: +f.get('d'),
       h: +f.get('h'),
       color: f.get('color'),
-      url: url(f.get('url')),
+      url: (connection ? sharedProductUrl : url)(f.get('url')),
       r: +f.get('r'),
       gift: f.has('gift'),
       x: left + Number(f.get('x')),
@@ -1215,7 +1059,7 @@ function sourceInfo() {
     '<h3>Skyline Kuchai · Type C</h3><p>920 sq ft is the stated unit area. The planning model follows the 9.30 × 10.50 m dimension lines on the supplied drawing, with a stepped footprint and a projecting A/C ledge. Measurements use the clear floor between wall faces. The plan dimensions are reference lines. Wall thicknesses are estimated from the drawing. The ceiling is assumed to be 2.70 m high. The scenery through the windows and ceiling lights are illustrative.</p>' +
       '<div class="info"><h3>Master bedroom</h3><p>Estimated bare walls measure 3.10 × 3.20 m with a 2.00 × 1.25 m entry leg. Wall thickness has already been allowed for. The left exterior wall is modelled at 20 cm, window and Bedroom 2 walls at 18 cm and hallway walls at 16 cm. The furnished <a target="_blank" rel="noopener noreferrer" href="https://my.matterport.com/show/?m=Lh7N631SwyH">Matterport scan</a> measured about 2.87 m across the lined sleeping area, 3.06 m from curtain to wall return, 4.29 m through the entry and 1.99 m across the entry. Curtains and joinery obscure the bare walls.</p></div>' +
       '<p>The furnished scan shows about 2.60 × 3.18 m in Bedroom 2 and 2.57 × 2.60 m in Bedroom 3. The fixed model uses 2.60 × 3.20 m and 2.60 × 2.56 m respectively. Living and dining measured about 2.93–2.96 m across, compared with 3.04 m in the drawing. The common bath measured 2.54 m deep, compared with 2.56 m in the model. Verify finished dimensions, sockets, swing and delivery clearance on site before ordering.</p>' +
-      '<h3>MALM 165 · Requested dimensions</h3><p>The 165 × 210 cm frame and 200 × 46 × 236 cm wardrobe follow your measurements. Confirm both outer sizes. The quoted 70⅞ × 78¾ inch mattress is 180 × 200 cm. The matching <a href="https://www.ikea.com/my/en/p/pax-mehamn-wardrobe-with-sliding-doors-dark-grey-black-double-sided-walnut-s39630588/" target="_blank" rel="noreferrer">PAX / MEHAMN</a> is listed at 66 cm deep. Use the wardrobe detail panel to compare depths.</p><h3>Furniture dimensions</h3><p>The <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf">MAGNUS Pro Regular</a> is 150 × 70 cm including the cable tray. Two need 300 cm of clear width. Studio wall cases, boards and the shallow wardrobe are custom planning sizes. The displays and speakers are illustrative.</p><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame in Twin and Solo is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. The 66 cm PAX is modelled at 236.4 cm high and needs installation clearance. Sample queen beds use a 156 × 205 cm frame. The small cupboards, writing table, sofa, dining set, TV and cabinet are editable planning sizes. A nominal 55-inch TV is modelled as 123 × 26 × 77 cm including its stand. Finishes and shapes are visual approximations.</p>' +
+      '<h3>MALM 165 · Requested dimensions</h3><p>The 165 × 210 cm frame and 200 × 46 × 236 cm wardrobe follow your measurements. Confirm both outer sizes. The quoted 70⅞ × 78¾ inch mattress is 180 × 200 cm. The matching <a href="https://www.ikea.com/my/en/p/pax-mehamn-wardrobe-with-sliding-doors-dark-grey-black-double-sided-walnut-s39630588/" target="_blank" rel="noreferrer">PAX / MEHAMN</a> is listed at 66 cm deep. Use the wardrobe detail panel to compare depths.</p><h3>Furniture dimensions</h3><p>The <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf">MAGNUS Pro Regular</a> is 150 × 70 cm including the cable tray. Two need 300 cm of clear width. Studio wall cases, boards and the shallow wardrobe are custom planning sizes. The displays and speakers are illustrative.</p><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. The 66 cm PAX is modelled at 236.4 cm high and needs installation clearance. Sample queen beds use a 156 × 205 cm frame. The small cupboards, writing table, sofa, dining set, TV and cabinet are editable planning sizes. A nominal 55-inch TV is modelled as 123 × 26 × 77 cm including its stand. Finishes and shapes are visual approximations.</p>' +
       '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The sink follows the plan. Small fittings are grouped or mirrored between baths. Both shower glass panels are assumed to be 80 cm wide and 200 cm tall, with 3 cm allowed for hardware. Amber question marks indicate unconfirmed supply. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
       primary('tour', 'ExternalLink', 'View developer tour', true),
   )
@@ -1223,37 +1067,15 @@ function sourceInfo() {
 function review() {
   const issues = problems(here().map(previewItem)),
     master = all() || state.room === 'master'
-  const plan = state.layout === 'plan'
-  const { width, needed, shortfall } = masterFit()
   const gap = masterGap(state.items)
-  const studioView = studio(state.layout)
-  const notice = !master
-    ? ''
-    : studioView
-      ? '<div class="info"><h3>Reference window wall · ' +
-        (state.layout === 'solo' ? 'One desk' : 'Two desks') +
-        '</h3><p>A MAGNUS Pro Regular measures 150 × 70 cm. Two need 300 cm. The fixed 310 cm model leaves 10 cm total. The furnished scan shows about 287 cm across the lined area, which would be 13 cm short. Measure the finished window wall before ordering.</p></div>' +
-        (gap !== null && gap < 44
-          ? '<div class="fit-warning"><b>' + gap + ' cm beside PAX.</b> The 44 cm walker cannot pass.</div>'
-          : '') +
-        (state.layout === 'malm165'
-          ? (chairOption()?.html || '') +
-            '<p>The requested frame is 165 × 210 cm. The quoted inch size refers to a wider 180 cm mattress. Check the wardrobe depth before buying. A 66 cm PAX reduces the original 54 cm foot gap to 34 cm.</p>'
-          : (state.layout !== 'roomy' ? primary('preset:roomy', 'Footprints', 'Try Twin · Queen') : '') +
-            '<p>Wall cases are 26 cm deep with their lower edge at 207 cm. They and the pegboards are editable estimates. Check mounting, arm clearance and electrical points on site.</p>')
-      : '<div class="fit-warning"><b>Two 160 cm desks won’t fit side by side in the master.</b><br>' +
-        needed +
-        ' cm needed − ' +
-        width +
-        ' cm available = ' +
-        shortfall +
-        ' cm short. The wall stays fixed.' +
-        (gap !== null && gap < 44
-          ? '<br>The ' +
-            gap +
-            ' cm aisle by PAX also blocks a 44 cm walker. Choose Clear aisle below for a wider path.'
-          : '') +
-        '</div>'
+  const notice = master
+    ? (gap !== null
+        ? '<div class="info">Bed to wardrobe · ' +
+          lengthLabel(gap) +
+          (gap < 44 ? ' · Too narrow for a 44 cm walker' : '') +
+          '</div>'
+        : '') + (chairOption()?.html || '')
+    : ''
   const text = issues
     .map(
       ({ i, j, text }) =>
@@ -1272,26 +1094,9 @@ function review() {
     .join('')
   showDialog(
     'Layout check',
-    ((furnished(state.layout) && !state.dirty) ||
-    (state.room === 'second' && here().some((i) => deskChoices[i.key] && !i.hidden))
-      ? roomNotes(state.room)
-      : '') +
+    roomNotes(state.room) +
       notice +
       (issues.length ? text : '<p>All visible pieces are inside the fixed walls.</p>') +
-      (master && !studioView
-        ? '<h3>Clear aisle</h3><p>Keep one full workstation by the window and put the other in Bedroom 2 with PAX. Both LANESUND cabinets fit in the master, leaving a 62 cm path to the chair. The cabinet doors need extra space to open. Bedroom 3 stays empty.</p>' +
-          (state.layout !== 'aisle' || state.dirty
-            ? primary('preset:aisle', 'Footprints', 'Try Clear aisle')
-            : '')
-        : '') +
-      (master && !studioView
-        ? '<div class="info"><h3>Master bedroom · Reference fit</h3><p>The bare width is estimated from the plan. The furnished scan measured about 287 cm across the lined area.</p><p>With the 195 × 210 cm MALM against the right wall, the 80 cm desks leave at most 45 cm for a 70 cm chair base. Tucking a chair under the desk still leaves little room to pull out.</p><p>In the single-desk layout the 66 cm deep PAX leaves only 34 cm at the foot of the bed. The remaining left wall is too short for both LANESUND cabinets.</p></div>' +
-          '<h3>Compact desks</h3><p>Keep both stations in the master with two 140 × 60 cm desks. This leaves about 65 cm for the chairs, and the path by PAX is still narrow. These are smaller substitutes.</p>' +
-          (state.layout !== 'compact' ? primary('preset:compact', 'Layers', 'Try compact desks', true) : '') +
-          '<h3>Split setup</h3><p>Place one desk and chair in each spare bedroom. Both 121 cm cabinets then fit along the master’s left wall beside PAX. The aisle by the bed is about 62 cm. Check that the doors can open comfortably.</p>' +
-          (state.layout !== 'split' ? primary('preset:split', 'Layers', 'Try split setup') : '') +
-          (plan ? '' : primary('preset:plan', 'Layers', 'View single desk', true))
-        : '') +
       '<p>Checks cover visible footprints, door swings, overlaps and the assumed ceiling. Chair tuck under desks is allowed. Walking room, working space and cabinet opening clearance need a manual check.</p>' +
       primary('info', 'Ruler', 'See measurements', true),
   )
@@ -1300,7 +1105,8 @@ const shop = types.slice(0, types.indexOf('custom'))
 function library() {
   showDialog(
     'Add furniture',
-    primary('custom', 'Link2', 'Product link or custom size', true) +
+    primary('products:' + state.room, 'Link2', 'Product links · 商品选购', true) +
+      primary('custom', 'SquarePen', 'Product link or custom size', true) +
       '<div class="between" style="margin-top:18px"><h3>Furniture library</h3><small>Width × depth</small></div>' +
       '<div class="grid">' +
       shop
@@ -1320,6 +1126,18 @@ function library() {
         .join('') +
       '</div>',
   )
+}
+function validateListing(input) {
+  if (!input || !input.value.trim()) return true
+  if ((connection ? sharedProductUrl : url)(input.value)) return true
+  input.setCustomValidity(
+    connection
+      ? 'This link can’t be shared. Use a direct HTTPS listing from a supported retailer, such as Shopee, IKEA or Lazada.'
+      : 'Use an http or https product URL.',
+  )
+  input.reportValidity()
+  input.addEventListener('input', () => input.setCustomValidity(''), { once: true })
+  return false
 }
 function custom(key) {
   const i = make(key, all() ? 'master' : state.room, 0, 0)
@@ -1375,7 +1193,7 @@ function custom(key) {
   }
   form.onsubmit = (e) => {
     e.preventDefault()
-    if (!access.editing) return
+    if (!access.editing || !validateListing(form.elements.url)) return
     const f = new FormData(form),
       room = f.get('room')
     const choice = f.get('key') || key
@@ -1387,7 +1205,7 @@ function custom(key) {
       h: +f.get('h'),
       name: f.get('name').trim() || i.name,
       color: f.get('color'),
-      url: url(f.get('url')) || i.url,
+      url: (connection ? sharedProductUrl : url)(f.get('url')) || i.url,
       detail: i.detail,
     })
     if (e.submitter?.value === 'store') {
@@ -1429,38 +1247,6 @@ function tryMove(i, patch) {
   }
   commit(() => relocate(i, j, state.items))
 }
-function chooseLayout(id) {
-  if (state.dirty && dialog.dataset.confirm !== id) {
-    showDialog(
-      'Replace this layout?',
-      '<p>Loading ' +
-        layouts[id] +
-        ' replaces your edits. You can undo the switch or save a copy first.</p>' +
-        primary('confirm:' + id, 'Layers', 'Load ' + layouts[id]) +
-        primary('export', 'Download', 'Download current layout', true),
-    )
-    return
-  }
-  dialog.dataset.confirm = ''
-  dialog.close()
-  commit(() => {
-    state.layout = id
-    state.items = preset(id)
-    state.selected = null
-    state.tab = 'mine'
-  }, false)
-  if (id === 'shell') {
-    changeRoom('all')
-    state.tab = 'gift'
-    ui()
-  } else if (studio(id)) changeRoom('master')
-  else if (furnished(id))
-    changeRoom(
-      id === 'entry' || state.room === 'second' ? 'second' : state.room === 'third' ? 'third' : 'living',
-    )
-  else changeRoom('master')
-  toast(layouts[id] + ' loaded')
-}
 function download(blob, name) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
@@ -1488,15 +1274,6 @@ function openPop(kind, el) {
       menu('room:all', 'Building2', 'Whole apartment', all()) +
       '<hr>' +
       roomIds.map((id) => menu('room:' + id, 'DoorOpen', roomName(id), s.room === id)).join('')
-  } else if (kind === 'layouts') {
-    html =
-      '<div class="sub">Layouts</div>' +
-      Object.entries(layouts)
-        .map(([id, name]) => menu('preset:' + id, id === 'shell' ? 'Gift' : 'Layers', name, s.layout === id))
-        .join('') +
-      '<hr>' +
-      menu('compare', 'ClipboardList', 'Compare layouts') +
-      menu('restart', 'RefreshCcw', 'Reset current layout')
   } else if (kind === 'save' && !access.editing) {
     html =
       (family
@@ -1520,10 +1297,6 @@ function openPop(kind, el) {
         : familyURL
           ? menu('familyHome', 'House', 'Open family layout')
           : menu('familyHelp', 'Link2', 'How to join family layout')) +
-      (hasStudio && !oldStudio ? menu('switchProject:studio', 'Layers', 'Open previous studio') : '') +
-      (!former && hasFurnished ? menu('switchProject:furnished', 'Layers', 'Open furnished design') : '') +
-      (!previous && hasEarlier ? menu('switchProject:previous', 'Layers', 'Open earlier design') : '') +
-      (former || previous || hasEarlier || hasFurnished ? '<hr>' : '') +
       (phone.matches && undo.length ? menu('undo', 'Undo2', 'Undo last edit') : '') +
       (phone.matches && redo.length ? menu('redo', 'Redo2', 'Redo last edit') : '') +
       menu('export', 'Download', 'Download layout') +
@@ -1559,7 +1332,7 @@ function openPop(kind, el) {
       8,
       Math.min(
         innerWidth - pop.offsetWidth - 10,
-        kind === 'room' || kind === 'layouts' || kind === 'location' ? a.left : a.right - pop.offsetWidth,
+        kind === 'room' || kind === 'location' ? a.left : a.right - pop.offsetWidth,
       ),
     ) + 'px'
   pop.style.top = Math.max(8, Math.min(innerHeight - 8 - pop.offsetHeight, a.bottom + 7)) + 'px'
@@ -1652,10 +1425,59 @@ function switchAccess(editing, discard = false) {
   ui()
   if (comparing && editing) action('ideas:' + studySelection)
 }
+function showProducts(tab, scroll = 0) {
+  shopTab = Object.hasOwn(departments, tab) ? tab : 'saved'
+  showDialog(
+    'Product links · 家居选购',
+    market(shopTab, state.items, access.editing, { esc, thumb: view.thumb, roomName }),
+  )
+  dialog.scrollTop = scroll
+}
+function tryProducts(id) {
+  const choices = selection(id)
+  if (!choices.length) return
+  const result = compareProducts(state.items, choices)
+  if (result.reason) {
+    showProducts(shopTab)
+    return
+  }
+  shopScroll = dialog.open ? dialog.scrollTop : 0
+  dialog.close()
+  deskPreview = previewSeat = null
+  shoppingTrial = { ...result, originalRoom: state.room, originalOverhead: state.overhead, choices }
+  changeRoom(result.room)
+}
+function finishProducts(action) {
+  if (!shoppingTrial) return
+  const { originalRoom, originalOverhead, choices } = shoppingTrial
+  const apply = action === 'applyProduct'
+  if (apply) {
+    const next = compareProducts(state.items, choices)
+    if (next.reason) return toast(next.reason)
+    if (next.items.length + next.parked.length > 302) return toast('Storage 已满，请先移除不用的家具')
+    shoppingTrial = null
+    if (next.items !== state.items)
+      commit(() => {
+        state.items = [...next.items, ...next.parked]
+      })
+    else {
+      changeRoom(next.room)
+      return toast('已是相同商品，保留现有摆位')
+    }
+    changeRoom(next.room)
+    toast(next.parked.length ? '已应用 · 原件已移至 Storage' : '已应用')
+  } else {
+    shoppingTrial = null
+    state.overhead = originalOverhead
+    changeRoom(originalRoom)
+    if (action === 'backProducts') showProducts(shopTab, shopScroll)
+  }
+}
 function action(value, el) {
   const [a, id] = value.split(':'),
     i = selected()
-  if (!access.allows(a)) return
+  if (!access.allows(a) || (shoppingTrial && !access.allowsPreview(a))) return
+  if (a === 'products' && (mover.active() || $('#edit[data-touched]'))) return toast('请先完成或取消当前修改')
   if (a === 'viewMode' || a === 'editMode') return switchAccess(a === 'editMode', id === 'discard')
   if (mover.active()) {
     if (a === 'step') {
@@ -1676,13 +1498,34 @@ function action(value, el) {
     if (a === 'undo') return mover.cancel()
     if (a !== '2d' && a !== '3d') mover.cancel()
   }
-  if (['location', 'layouts', 'room', 'settings', 'save'].includes(a) && !id) {
+  if (['location', 'room', 'settings', 'save'].includes(a) && !id) {
     openPop(a, el)
     return
   }
   closePop()
   if (family?.action(a, id)) return
   switch (a) {
+    case 'products':
+      return showProducts(id)
+    case 'tryProduct':
+      return tryProducts(id)
+    case 'backProducts':
+    case 'stopProduct':
+    case 'applyProduct':
+      return finishProducts(a)
+    case 'storeProduct': {
+      const [[room, p] = []] = selection(id)
+      if (!p || id === 'home') return
+      dialog.close()
+      if (state.items.length >= 302) return toast('Storage 已满，请先移除不用的家具')
+      const piece = sample(p, room)
+      changeRoom(room)
+      commit(() => {
+        state.items.push({ ...piece, parked: true, hidden: true })
+        state.tab = 'storage'
+      })
+      return toast('已加入 Storage · ' + piece.name)
+    }
     case 'ideas':
       if (!Object.hasOwn(studies, id)) return
       studySelection = id
@@ -1786,7 +1629,7 @@ function action(value, el) {
       tour.stop()
       showDialog(
         'Walk through the apartment',
-        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it. Tap the speed button to switch between 1×, 1.5× and 2×. Hold Shift for 2× or push the joystick gently for finer movement.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. The MALM 165 layout leaves a 54 cm aisle past the wardrobe and 47 cm behind tucked chairs. Pulling both chairs 30 cm out closes the path.</p><p>Press Escape or tap Exit walk to return to your previous view.</p>',
+        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it. Tap the speed button to switch between 1×, 1.5× and 2×. Hold Shift for 2× or push the joystick gently for finer movement.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. Check clearances in the current home with the ruler.</p><p>Press Escape or tap Exit walk to return to your previous view.</p>',
       )
       break
     case '3d':
@@ -1858,24 +1701,13 @@ function action(value, el) {
     case 'measurements':
       showDialog(
         'All dimensions',
-        measurementList(state.room, state.items.map(previewItem)) +
+        measurementList(state.room, rendered.items.map(previewItem)) +
           primary('info', 'Info', 'Measurements & sources', true),
       )
       bindMeasurementSearch(dialog)
       break
     case 'fit':
-    case 'compare':
       review()
-      break
-    case 'preset':
-      chooseLayout(id)
-      break
-    case 'restart':
-      chooseLayout(state.layout)
-      break
-    case 'confirm':
-      dialog.dataset.confirm = id
-      chooseLayout(id)
       break
     case 'select':
     case 'pan':
@@ -2169,7 +2001,7 @@ stage.onpointerdown = (e) => {
     return
   }
   const pan = e.button !== 0 || state.tool === 'pan' || e.shiftKey
-  const id = access.editing && !deskPreview && !pan && view.pick(x, y),
+  const id = access.editing && !shoppingTrial && !deskPreview && !pan && view.pick(x, y),
     item = state.items.find((i) => i.id === id)
   drag = {
     id,
@@ -2218,7 +2050,9 @@ stage.onpointermove = (e) => {
       stage.style.cursor = 'crosshair'
       cursor = view.point(x, y)
       view.draw()
-    } else stage.style.cursor = access.editing && state.tool === 'select' && view.pick(x, y) ? 'move' : 'grab'
+    } else
+      stage.style.cursor =
+        access.editing && !shoppingTrial && state.tool === 'select' && view.pick(x, y) ? 'move' : 'grab'
     return
   }
   if (!drag.moved && distance([x, y], [drag.x, drag.y]) < (e.pointerType === 'touch' ? 8 : 4)) return
@@ -2283,6 +2117,10 @@ document.addEventListener('keydown', (e) => {
     return
   const k = e.key.toLowerCase(),
     i = selected()
+  if (shoppingTrial) {
+    if (k === 'escape') action('stopProduct')
+    return
+  }
   if (mover.active()) {
     if (k === 'tab' || ((k === ' ' || k === 'enter') && e.target.closest('button'))) return
     e.preventDefault()
@@ -2384,7 +2222,7 @@ state.onDraw = (drawn) => {
       shortLandscape.matches,
     )
   const marks = $('#marks')
-  if (!access.editing) {
+  if (!access.editing || shoppingTrial) {
     if (state.tool === 'select' && state.labels)
       roomLabels(marks, state, view.screen, stage.clientWidth, stage.clientHeight, true)
     else marks.replaceChildren()
@@ -2442,18 +2280,16 @@ state.onDraw = (drawn) => {
 }
 const initialRoom = params.get('room') || document.body.dataset.startRoom
 if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
-else if (connection) state.room = 'all'
-else if (state.layout === 'shell') {
-  state.tab = 'gift'
-  state.room = 'all'
-} else if (furnished(state.layout) && !studio(state.layout)) state.room = 'living'
-else state.room = 'master'
+else state.room = 'all'
 if (['bath', 'bath2', 'kitchen'].includes(state.room)) state.tab = 'gift'
 accessChrome()
 view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  const shop = params.get('shop')
+  if (shop === 'home') return action('tryProduct:home')
+  if (Object.hasOwn(departments, shop)) return action('products:' + shop)
   if (state.room === 'second' && !studyPreview && Object.hasOwn(studies, params.get('ideas'))) {
     action('ideas:' + studySelection)
     return
@@ -2461,18 +2297,8 @@ function initialWalk() {
   const walkRoom = params.get('walk')
   if (!view.has3d) toast('WebGL unavailable · Floor plan active')
   else if (walkRoom === 'all' || roomIds.includes(walkRoom)) {
-    // A shared walk preview never replaces the owner's saved furniture.
-    const preview = params.get('preview')
-    if (Object.hasOwn(layouts, preview)) {
-      savedEditor = { items: state.items, layout: state.layout }
-      state.items = preset(preview)
-      state.layout = preview
-      $('#walkPreview').textContent = layouts[preview] + ' · Preview'
-      $('#walkPreview').hidden = false
-    }
     startWalk(walkRoom)
     if (params.get('clean') === '1' && state.mode === 'walk') quiet(true)
-    if (state.mode !== 'walk') restoreEditor()
   }
 }
 if (connection) {
@@ -2496,6 +2322,7 @@ if (connection) {
     available: () =>
       !drag &&
       !mover.active() &&
+      !shoppingTrial &&
       !deskPreview &&
       !$('#edit[data-touched]') &&
       !dialog.open &&

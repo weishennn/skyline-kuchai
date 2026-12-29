@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { legacyHome } from './fixtures/legacy-homes.js'
 import {
-  preset,
   make,
   bounds,
   doors,
@@ -15,7 +15,7 @@ import {
   rooms,
 } from '../src/plan.js'
 test('Reference layout keeps one real desk and chair inside the unmodified master bedroom', () => {
-  const layout = preset('plan')
+  const layout = legacyHome('plan')
   assert.deepEqual(bounds('master'), [10, 54, 320, 499])
   const [bed, pax, ...rest] = layout
   assert.deepEqual([bed.w, bed.d], [195, 210])
@@ -30,10 +30,10 @@ test('Reference layout keeps one real desk and chair inside the unmodified maste
   assert.ok(box(chair)[2] < box(bed)[0])
   assert.deepEqual(problems(layout), [])
 })
-test('The full-size desk pair remains 10 cm too wide, regardless of which preset is displayed', () => {
+test('The full-size desk pair remains 10 cm too wide, in each legacy home', () => {
   const shell = structuredClone({ walls, rooms })
   for (const mode of ['plan', 'aisle', 'compact', 'split', 'shell']) {
-    const items = preset(mode)
+    const items = legacyHome(mode)
     assert.deepEqual(masterFit(items), { width: 310, needed: 320, shortfall: 10 })
     for (const item of items) assert.deepEqual(fitInside(item), [item.x, item.z])
   }
@@ -72,24 +72,24 @@ test('Rotated and hidden items obey the same bounds, including sub-centimetre po
   assert.equal(fitInside(desk, NaN, 0), null)
 })
 test('Developer shell keeps the original groups and two provisional screens, with optional bedrooms empty', () => {
-  const shell = preset('shell')
+  const shell = legacyHome('shell')
   assert.equal(shell.filter((i) => i.key !== 'glass').length, 14)
   assert.equal(shell.filter((i) => i.key === 'glass').length, 2)
   assert.equal(shell.filter((i) => !i.gift).length, 0)
   assert.equal(shell.filter((i) => i.key === 'shower').length, 2)
   assert.equal(shell.filter((i) => i.key === 'washer' || i.key === 'fridge').length, 0)
-  assert.equal(preset('plan').filter((i) => ['second', 'third'].includes(i.room)).length, 0)
+  assert.equal(legacyHome('plan').filter((i) => ['second', 'third'].includes(i.room)).length, 0)
   assert.deepEqual(problems(shell), [])
 })
 test('Split setup includes all eight requested pieces with clear footprints', () => {
-  const items = preset('split')
+  const items = legacyHome('split')
   assert.equal(items.filter((i) => !i.gift).length, 8)
   assert.equal(items.filter((i) => i.key === 'cabinet' && i.room === 'master').length, 2)
   assert.equal(items.filter((i) => i.key === 'desk' && i.w === 160).length, 2)
   assert.deepEqual(problems(items), [])
 })
 test('Compact substitutes retain both chairs, MALM and PAX in master', () => {
-  const items = preset('compact')
+  const items = legacyHome('compact')
   assert.equal(items.filter((i) => i.room === 'master').length, 6)
   assert.equal(items.filter((i) => i.w === 140 && i.d === 60).length, 2)
   assert.deepEqual(problems(items), [])
@@ -121,7 +121,7 @@ test('Pasted listing dimensions convert to centimetres without inventing absent 
 })
 
 test('Clear aisle keeps original sizes, both workstations and cabinets, and Bedroom 3 empty', () => {
-  const items = preset('aisle')
+  const items = legacyHome('aisle')
   const own = items.filter((i) => !i.gift)
   assert.deepEqual(problems(items), [])
   assert.deepEqual(own.map((i) => i.key).sort(), [

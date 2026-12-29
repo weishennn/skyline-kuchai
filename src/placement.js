@@ -63,7 +63,7 @@ export function violation(item, items) {
 }
 
 export function masterGap(items, pose) {
-  const left = items.find((i) => i.room === 'master' && ['pax', 'pax46'].includes(i.key) && !i.hidden)
+  const left = items.find((i) => i.room === 'master' && i.form === 'wardrobe' && !i.hidden)
   const bed = items.find((i) => i.room === 'master' && i.form === 'bed' && !i.hidden)
   if (!left || !bed) return null
   const [, z, right, end] = box(left),

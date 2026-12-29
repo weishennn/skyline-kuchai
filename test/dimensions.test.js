@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { feet, lengthLabel, sizeLabel } from '../src/units.js'
 import { dimensionOverlay } from '../src/dimensions.js'
 import { measurementList } from '../src/measurements.js'
-import { make, preset, roomIds } from '../src/plan.js'
+import { make, defaultHome, roomIds } from '../src/plan.js'
 
-const items = preset('malm165')
+const items = defaultHome()
 const base = { room: 'second', mode: '3d', overhead: true, tool: 'select', dimensions: true, items }
 const screen = (x, z) => [x + 80, z + 120]
 const draw = (s) => dimensionOverlay({ ...base, ...s }, screen, 1080, 960)

@@ -66,8 +66,13 @@
           <button data-a="room" class="float room">
             <i data-i="DoorOpen"></i><span id="roomName">Master bedroom</span><i data-i="ChevronDown"></i>
           </button>
-          <button data-a="layouts" class="layout">
-            <i data-i="Layers"></i><span id="layoutName">Single desk</span><i data-i="ChevronDown"></i>
+          <button
+            data-a="products"
+            class="product-browser float"
+            title="Product links"
+            aria-label="Product links"
+          >
+            <i data-i="Link2"></i><span>Product links</span><b id="product-count">0</b>
           </button>
         </div>
         <div class="top-right">
@@ -127,11 +132,12 @@
             <button data-a="putHere" id="placeDone">Done</button>
           </div>
         </div>
+        <div id="shop-preview" hidden></div>
         <div id="tourHud" hidden>
           <button data-a="location" class="float room">
             <i data-i="MapPin"></i><span id="where"></span><i data-i="ChevronDown"></i>
           </button>
-          <span id="walkPreview" hidden></span>
+
           <button class="float" id="mini" data-a="minimap" title="Toggle mini map">
             <svg viewBox="-48 -77 1036 1170" aria-label="Your position in the apartment"></svg>
             <i data-i="Map"></i>

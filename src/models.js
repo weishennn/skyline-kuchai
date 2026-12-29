@@ -1,4 +1,5 @@
 import { premiumFitting } from './fittings.js'
+import { refrigerator, laundry } from './appliances.js'
 import { dressedBed } from './linens.js'
 import { studioFurniture } from './studio.js'
 import * as T from 'three'
@@ -452,7 +453,7 @@ function drape(p) {
   clothMaterial.side = T.DoubleSide
   mesh(p, cloth, clothMaterial, 0, 0, 0)
 }
-function couch(p, c, decor) {
+function couch(p, c, decor, seats) {
   const upholstery = mat(c, 'twill'),
     wood = mat('#856249', 'wood')
   feet(p, wood, 91, 31, 12, 3.6, 2.1)
@@ -463,10 +464,11 @@ function couch(p, c, decor) {
     block(p, upholstery, side * 98.5, 38, 0, 18, 54, 90, 6)
     cushion(p, c, side * 98.5, 62, 0, 18, 9, 88, 5)
   }
-  for (const j of [-1, 0, 1]) {
-    const x = j * 59.5
-    cushion(p, c, x, 39, 10, 59.3, 17, 66, 7.5)
-    const back = cushion(p, c, x, 61.75, -24, 59.3, 43.5, 22, 5)
+  const width = 178.5 / seats
+  for (let n = 0; n < seats; n++) {
+    const x = (n - (seats - 1) / 2) * width
+    cushion(p, c, x, 39, 10, width - 0.2, 17, 66, 7.5)
+    const back = cushion(p, c, x, 61.75, -24, width - 0.2, 43.5, 22, 5)
     back.rotation.x = -0.16
   }
   if (!decor) return
@@ -690,15 +692,6 @@ function simple(p, form, c) {
       }
       b(white, 0, 86, 0, 282, 4, 60, 0.6)
       break
-    case 'fridge':
-      b(c, 0, 90, -2, 90, 180, 68, 3)
-      for (let s of [-1, 1]) b(c, s * 22.5, 90, 33, 44, 179, 6, 2)
-      break
-    case 'washer':
-      b(c, 0, 42.5, -0.75, 60, 85, 58.5, 2)
-      cyl(p, ink, 0, 41, 29, 21, 2).rotation.x = Math.PI / 2
-      b(ink, 9, 77, 29, 25, 6, 1)
-      break
     default:
       b(mat(c, 'wood'), 0, 40, 0, 80, 80, 45, 1)
   }
@@ -713,6 +706,8 @@ const basic = {
   stool: [33, 33, 44],
   tvunit: [180, 38, 50],
   tv: [123, 26, 77],
+  fridge: [90, 72, 180],
+  washer: [60, 62, 85],
   wardrobe: [200, 66, 236.4],
   desk: [160, 80, 74],
   chair: [70, 70, 132],
@@ -733,13 +728,15 @@ export function furniture(parent, i, decor = true) {
   else if (f === 'bed') dressedBed(p, i, decor)
   else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120, i)
   else if (f === 'desk') workstation(p, c, decor, i)
-  else if (f === 'sofa') couch(p, c, decor)
+  else if (f === 'sofa') couch(p, c, decor, i.detail === 'Two-seat sofa' ? 2 : 3)
   else if (f === 'table') dinner(p, c, decor)
   else if (f === 'seat') diningSeat(p, c)
   else if (f === 'vanity') vanity(p, c)
   else if (f === 'stool') stool(p, c)
   else if (f === 'tvunit') tvUnit(p, c, decor)
   else if (f === 'tv') television(p, c, decor)
+  else if (f === 'fridge') refrigerator(p, i)
+  else if (f === 'washer') laundry(p, i)
   else if (f === 'plant') potPlant(p, c)
   else if (!premiumFitting(p, i, decor)) simple(p, f, c)
   if (i.y === 0) {

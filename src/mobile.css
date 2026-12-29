@@ -114,11 +114,6 @@
   .top-left {
     gap: 0;
   }
-  .layout {
-    font-size: 12px;
-    min-height: 34px;
-    padding: 0 8px;
-  }
   .top-right .icon,
   #angle {
     width: 40px;
@@ -708,7 +703,6 @@
   .zoom {
     right: 7px;
   }
-  .layout,
   .room {
     height: 37px;
     font-size: 12px;
@@ -718,10 +712,6 @@
   }
   .room {
     flex: none;
-  }
-  .layout span {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .tools,
   .zoom {
@@ -762,18 +752,11 @@
     }
   }
   @container (max-width:445px) {
-    .layout span,
-    .layout .lucide-chevron-down,
     .zoom em,
     .zoom .icon[data-a='reset'],
     .tools em,
     .tools .icon[data-a='wall'] {
       display: none;
-    }
-    .layout {
-      width: 36px;
-      height: 37px;
-      padding: 0;
     }
     .top-left {
       max-width: none;
@@ -793,9 +776,6 @@
 }
 
 @media (max-width: 760px) and (orientation: portrait) and (max-height: 640px) {
-  .layout {
-    min-height: 28px;
-  }
   #tray[data-panel='dock'] .list .item {
     padding-block: 2px 5px;
   }

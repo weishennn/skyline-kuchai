@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bounds, box, make, preset, problems } from '../src/plan.js'
+import { legacyHome } from './fixtures/legacy-homes.js'
+import { bounds, box, make, problems } from '../src/plan.js'
 import { clearances, relocate, returnPose, safeItems, stash, trialPose, violation } from '../src/placement.js'
 import { isWalkable, moveWalker, roomAt, walkStart } from '../src/walk.js'
 
@@ -11,7 +12,7 @@ test('both furnished plans respect the shell, doors and full-size furniture', ()
   assert.deepEqual(bounds('second'), [338, 54, 598, 374])
   assert.deepEqual(bounds('third'), [338, 517, 598, 773])
   for (const layout of ['home', 'entry']) {
-    const items = preset(layout)
+    const items = legacyHome(layout)
     assert.deepEqual(problems(items), [])
     assert.deepEqual(safeItems(items), items)
     const stored = items.filter((i) => i.hidden || i.parked)
@@ -38,7 +39,7 @@ test('both furnished plans respect the shell, doors and full-size furniture', ()
 })
 
 test('Bedroom 3 keeps a 60 cm side aisle, 49 cm at the foot and space under the drawer', () => {
-  const items = preset('home')
+  const items = legacyHome('home')
   const bed = box(piece(items, 'third', 'queen'))
   assert.equal(bounds('third')[3] - bed[3], 49)
   for (const key of ['slim', 'vanity']) assert.equal(box(piece(items, 'third', key))[0] - bed[2], 60)
@@ -66,7 +67,7 @@ function reducedClearances(items) {
 test('the walk from entry past the table to the balcony and Bedroom 3 survives tighter finishes', () => {
   for (const layout of ['home', 'entry']) {
     for (const narrow of [false, true]) {
-      const items = preset(layout)
+      const items = legacyHome(layout)
       if (narrow) reducedClearances(items)
       assert.deepEqual(problems(items), [])
       for (const room of ['master', 'second', 'third', 'dining', 'living']) {
@@ -97,7 +98,7 @@ test('the walk from entry past the table to the balcony and Bedroom 3 survives t
 })
 
 test('a drag can cross an occupied bed before finding a clear landing without changing the saved piece', () => {
-  const items = preset('home')
+  const items = legacyHome('home')
   const stool = piece(items, 'third', 'stool')
   const original = { ...stool }
   const bed = piece(items, 'third', 'queen')
@@ -113,7 +114,7 @@ test('a drag can cross an occupied bed before finding a clear landing without ch
 })
 
 test('storing a bed frees its footprint and restoring checks for new obstructions', () => {
-  const items = preset('home')
+  const items = legacyHome('home')
   const bed = piece(items, 'third', 'queen')
   const footprint = box(bed)
   assert.equal(isWalkable(bed.x, bed.z, items), false)
@@ -134,7 +135,7 @@ test('storing a bed frees its footprint and restoring checks for new obstruction
 })
 
 test('plan gaps measure to the nearest overlapping furniture or room edge and respond to storage', () => {
-  const items = preset('home')
+  const items = legacyHome('home')
   const queen = piece(items, 'third', 'queen')
   const gaps = () => clearances(queen, items).map((m) => m.gap)
   assert.deepEqual(gaps(), [2, 2, 60, 49])
@@ -146,7 +147,7 @@ test('plan gaps measure to the nearest overlapping furniture or room edge and re
 })
 
 test('the TV moves with its cabinet and both can be stored and retrieved separately', () => {
-  const items = preset('home')
+  const items = legacyHome('home')
   const base = piece(items, 'living', 'tvunit'),
     tv = piece(items, 'living', 'tv')
   const pose = { ...base, r: 180, x: 731, z: 396 }

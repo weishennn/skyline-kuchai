@@ -356,16 +356,6 @@ canvas,
 .room .lucide-chevron-down {
   margin-left: 10px;
 }
-.layout {
-  gap: 7px;
-  color: #6c6f68;
-  font-size: 13px;
-  padding: 10px;
-  border-radius: 9px;
-}
-.layout svg.lucide {
-  width: 16px;
-}
 .top-right .icon {
   width: 42px;
   height: 42px;
@@ -934,9 +924,6 @@ a.menu:hover {
   }
 }
 @media (max-width: 900px) {
-  .layout {
-    font-size: 12px;
-  }
   .top-left {
     align-items: start;
     flex-direction: column;
@@ -1115,10 +1102,6 @@ a.menu:hover {
   .top-right .icon {
     height: 36px;
     width: 36px;
-  }
-  .layout {
-    padding: 6px;
-    font-size: 11px;
   }
   .tools .icon,
   .zoom .icon {

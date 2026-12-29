@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preset, make, box } from '../src/plan.js'
+import { legacyHome } from './fixtures/legacy-homes.js'
+import { make, box } from '../src/plan.js'
 import { findPlace, violation, safeItems, masterGap, noRoom } from '../src/placement.js'
 test('No automatic placement of a second full-size desk in the existing master', () => {
-  const list = preset('plan'),
+  const list = legacyHome('plan'),
     piece = make('desk', 'master', 0, 0)
   assert.equal(findPlace(piece, list), null)
   assert.match(noRoom(piece, list), /320 cm.*310 cm.*10 cm short/)
@@ -13,7 +14,7 @@ test('No automatic placement of a second full-size desk in the existing master',
   assert.equal(violation(other, list), '')
 })
 test('Oversize, rotated, duplicate and imported items cannot enter walls or existing furniture', () => {
-  const list = preset('plan')
+  const list = legacyHome('plan')
   const desk = list.find((i) => i.key === 'desk')
   assert.ok(violation({ ...desk, r: 90 }, list))
   assert.ok(violation({ ...desk, x: desk.x - 12 }, list))

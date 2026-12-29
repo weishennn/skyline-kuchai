@@ -1,4 +1,5 @@
 import { deskChoices } from './plan.js'
+import { sharedProductUrl } from './products.js'
 import { identify, mergePlans, sameLayout, validId } from './coedit.js'
 // The published GitHub homepage joins the shared plan without a stored invitation.
 // Local workspaces, downloaded files and presentation previews stay independent.
@@ -89,27 +90,12 @@ export function familyPlan(snapshot) {
   plan.items = plan.items.map(({ id, form, url, drawerOpen, ...item }) => {
     if (validId(id)) item.uid = id
     const model = item.key === 'desk' ? item.model : item.key
-    const product = Object.hasOwn(deskChoices, model) && deskChoices[model]
-    if (product) {
+    if (Object.hasOwn(deskChoices, model)) {
       item.model = model
       item.key = 'desk'
-      if (url === product.url) return { ...item, url }
     }
-    if (url) {
-      try {
-        const u = new URL(url)
-        if (
-          u.protocol === 'https:' &&
-          /(^|\.)(ikea\.com|ttracing\.my|shopee\.com\.my|secretlab\.co|secretlab\.co\.my|joyd\.my|ychhome\.com\.my)$/.test(
-            u.hostname,
-          )
-        ) {
-          const variant = u.searchParams.get('variant')
-          const link = u.origin + u.pathname + (variant && /^\d+$/.test(variant) ? '?variant=' + variant : '')
-          if (link.length <= 1200) item.url = link
-        }
-      } catch {}
-    }
+    const link = sharedProductUrl(url)
+    if (link) item.url = link
     return item
   })
   return plan

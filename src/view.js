@@ -461,11 +461,14 @@ export function createView(stage, get) {
       if (p?.visible) return p.userData.item.id
     }
   }
-  function thumb(key) {
-    if (cache.has(key)) return cache.get(key)
+  function thumb(key, sample) {
+    const cacheKey = sample
+      ? JSON.stringify([key, sample.w, sample.d, sample.h, sample.color, sample.detail])
+      : key
+    if (cache.has(cacheKey)) return cache.get(cacheKey)
     if (!renderer) return ''
     const world = new T.Scene(),
-      i = make(key, 'master', 0, 0)
+      i = sample ? { ...sample, x: 0, z: 0, y: 0, r: 0 } : make(key, 'master', 0, 0)
     const obj = furniture(world, i, false)
     const size = new T.Box3().setFromObject(obj),
       center = size.getCenter(new T.Vector3())
@@ -491,7 +494,7 @@ export function createView(stage, get) {
     for (let j = 0; j < 160; j++) a1.data.set(pixels.subarray(j * 640, (j + 1) * 640), (159 - j) * 640)
     ctx.putImageData(a1, 0, 0)
     const src = c.toDataURL()
-    cache.set(key, src)
+    cache.set(cacheKey, src)
     return src
   }
   new ResizeObserver(draw).observe(stage)
@@ -514,6 +517,11 @@ export function createView(stage, get) {
     const room = get().room
     az = { kitchen: 149, foyer: 149, third: 204, second: 20, all: 12, living: 33, dining: 30 }[room] ?? 29
     alt = { all: 66, living: 41, dining: 49, third: 56, second: 55, master: 49 }[room] ?? 42
+    if (get().shopping && room === 'kitchen') az = 26
+    if (get().shopping && room === 'yard') {
+      az = 73
+      alt = 50
+    }
     if (get().overhead) {
       az = 0
       alt = 90
@@ -695,8 +703,10 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         )
       case 'sofa': {
         let out = rect(0, 0, 215, 90, c, 7, ink)
-        for (const a of [-60, 0, 60])
-          out += rect(a, 12, 59, 62, '#ffffff2b', 6, line) + rect(a, -25, 59, 25, '#fff8eb61', 6, line)
+        const seats = i.detail === 'Two-seat sofa' ? [-45, 45] : [-60, 0, 60]
+        const width = 180 / seats.length - 1
+        for (const a of seats)
+          out += rect(a, 12, width, 62, '#ffffff2b', 6, line) + rect(a, -25, width, 25, '#fff8eb61', 6, line)
         for (const a of [-98, 98]) out += rect(a, 0, 17, 88, '#ffffff33', 5, line)
         if (s.decor) {
           out +=
@@ -967,6 +977,8 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       case 'hood':
         return draw(60, 41, rect(0, 0, 60, 41, c, 2, ink) + rect(0, 19, 58, 2, '#373739'))
       case 'fridge':
+        if (i.w < 80)
+          return draw(60, 65, rect(0, 0, 60, 65, c, 3, ink) + rect(0, 28, 56, 6, '#dcdedc', 2, line))
         return draw(
           90,
           72,

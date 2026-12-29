@@ -20,7 +20,11 @@ function piece(raw, index) {
   const item = { id: 'view-' + index, key, room, name, form, x, y, z, r, w, d, h, color, detail: description }
   if (key === 'desk' && Object.hasOwn(deskChoices, model)) item.model = model
   if (
-    (key === 'queen' && /^Raised divan · (13|20|24\.13) cm mattress$/.test(detail)) ||
+    (key === 'queen' &&
+      typeof detail === 'string' &&
+      /^Raised divan · (?:(20|25|29) cm base \+ )?(13|20|24\.13) cm mattress$/.test(detail)) ||
+    (key === 'washer' && (detail === 'Dryer' || detail === 'Washer dryer')) ||
+    (key === 'sofa' && detail === 'Two-seat sofa') ||
     (key === 'slim' && detail === 'Hinged')
   )
     item.detail = detail

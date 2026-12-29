@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { familyPlan, familySync } from '../src/cloud.js'
-import { make, preset } from '../src/plan.js'
+import { make, defaultHome } from '../src/plan.js'
 
 const wire = (items) => familyPlan(JSON.stringify({ version: 4, layout: 'malm165', dirty: true, items }))
 const plants = () => [make('plant', 'second', 380, 100), make('plant', 'second', 550, 100)]
@@ -44,7 +44,7 @@ function family(items = plants()) {
 }
 
 test('edits to two rooms survive simultaneous saves and reach both screens', async () => {
-  const { client, latest } = family(preset('malm165'))
+  const { client, latest } = family(defaultHome())
   const a = client(),
     b = client()
   a.edit((items) => (items.find((i) => i.key === 'pax46').name = 'Wardrobe'))

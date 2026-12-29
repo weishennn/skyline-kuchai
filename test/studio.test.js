@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { box, doors, gifts, masterFit, preset, problems, rects, walls } from '../src/plan.js'
+import { legacyHome } from './fixtures/legacy-homes.js'
+import { box, doors, gifts, masterFit, problems, rects, walls } from '../src/plan.js'
 import { clearances, masterGap, safeItems, trialPose, violation } from '../src/placement.js'
 import { isWalkable, moveWalker, roomAt, walkStart } from '../src/walk.js'
 
@@ -33,7 +34,7 @@ test('all studio layouts and drag previews leave the L-shaped bedroom, window an
     ],
   )
   for (const scene of scenes) {
-    const items = preset(scene)
+    const items = legacyHome(scene)
     assert.deepEqual(problems(items), [], scene)
     assert.deepEqual(safeItems(items), items, scene)
     const desk = shown(items, 'magnus')[0]
@@ -49,7 +50,7 @@ test('all studio layouts and drag previews leave the L-shaped bedroom, window an
 
 test('MAGNUS Pro stations use full desktops, chair bases, LED cabinets and pegboards', () => {
   for (const scene of scenes) {
-    const items = preset(scene)
+    const items = legacyHome(scene)
     const solo = scene === 'solo'
     const desks = shown(items, 'magnus').sort((a, b) => a.x - b.x)
     const chairs = items
@@ -90,7 +91,7 @@ test('MAGNUS Pro stations use full desktops, chair bases, LED cabinets and pegbo
 
 test('MALM and PAX fit but the full 34 cm aisle blocks a 44 cm walker in twin and solo', () => {
   for (const scene of ['twin', 'solo']) {
-    const items = preset(scene)
+    const items = legacyHome(scene)
     const bed = shown(items, 'malm')[0],
       wardrobe = shown(items, 'pax')[0]
     assert.deepEqual(dims(bed), [195, 210, 100])
@@ -108,7 +109,7 @@ test('MALM and PAX fit but the full 34 cm aisle blocks a 44 cm walker in twin an
 })
 
 test('a queen and slim sliding unit leave a 63.5 cm foot gap and a clear route from the foyer to both chairs', () => {
-  const items = preset('roomy')
+  const items = legacyHome('roomy')
   const bed = shown(items, 'queen')[0],
     wardrobe = shown(items, 'slimpax')[0]
   assert.deepEqual(dims(bed), [156, 205, 93])
@@ -146,7 +147,7 @@ test('studio options retain the furnished rooms and every developer fitting at i
       .filter((i) => !i.hidden && !i.gift && i.room !== 'master' && i.form !== 'chair' && i.key !== 'office')
       .map(physical)
       .sort()
-  const original = common(preset('home'))
+  const original = common(legacyHome('home'))
   const fixtures = gifts().map(physical).sort()
   assert.equal(fixtures.filter((row) => row[1] !== 'glass').length, 14)
   assert.deepEqual(
@@ -157,7 +158,7 @@ test('studio options retain the furnished rooms and every developer fitting at i
     ],
   )
   for (const scene of scenes) {
-    const items = preset(scene)
+    const items = legacyHome(scene)
     assert.deepEqual(common(items), original)
     assert.deepEqual(
       items

@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { make, preset, roomIds } from '../src/plan.js'
+import { legacyHome } from './fixtures/legacy-homes.js'
+import { make, roomIds } from '../src/plan.js'
 import { isWalkable, roomAt, moveWalker, walkStart } from '../src/walk.js'
 
 test('every habitable room starts on clear floor in the connected apartment', () => {
   for (const layout of ['shell', 'plan', 'aisle', 'compact', 'split']) {
-    const items = preset(layout)
+    const items = legacyHome(layout)
     for (const id of roomIds) {
       const p = walkStart(id, items)
       if (id === 'ledge') {
@@ -19,7 +20,7 @@ test('every habitable room starts on clear floor in the connected apartment', ()
 })
 
 test('the foyer opens into the home, the hallway opens into the master, and doors stay traversable', () => {
-  const items = preset('plan')
+  const items = legacyHome('plan')
   let p = walkStart('all', items)
   assert.equal(roomAt(...p), 'foyer')
   p = moveWalker(p, 0, -560, items)
@@ -59,9 +60,9 @@ test('motion slides along walls without tunnelling through partitions, windows o
 })
 
 test('the 34 cm PAX aisle is too tight, and furniture and plumbing stop walking', () => {
-  const items = preset('plan')
+  const items = legacyHome('plan')
   assert.equal(isWalkable(93, 330, items), false)
-  assert.equal(isWalkable(93, 330, preset('shell')), true)
+  assert.equal(isWalkable(93, 330, legacyHome('shell')), true)
   assert.equal(isWalkable(38, 560, items), false)
   assert.equal(isWalkable(207, 640, items), false)
   assert.deepEqual(moveWalker([145, 445], 0, -350, items), [145, 395])
@@ -85,7 +86,7 @@ test('a blocked start relocates, and a blocked doorway does not strand the viewe
 })
 
 test('Clear aisle allows a continuous walk from the foyer up to the master desk chair', () => {
-  const items = preset('aisle')
+  const items = legacyHome('aisle')
   let p = walkStart('foyer', items)
   for (const [x, z] of [
     [845, 445],
@@ -99,7 +100,7 @@ test('Clear aisle allows a continuous walk from the foyer up to the master desk 
 })
 
 test('Walking straight ahead in Clear aisle reaches the chair from the master door', () => {
-  const items = preset('aisle')
+  const items = legacyHome('aisle')
   const start = walkStart('master', items, 'aisle')
   assert.deepEqual(start, [80, 445])
   assert.deepEqual(moveWalker(start, 0, -234, items), [80, 211])

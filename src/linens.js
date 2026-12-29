@@ -268,22 +268,30 @@ function storageFrame(p, i) {
 }
 
 function raisedDivan(p, i) {
-  // Scale the bedding separately so every variant keeps the 25 cm base.
+  // Legacy tours specified only the mattress and used the 25 cm A+B base.
+  // The catalogue height includes feet. The model height also budgets
+  // 25 cm for pillows, independently of the mattress and base.
+  const frameHeight = Number(i.detail.match(/([0-9.]+) cm base/)?.[1])
+  const base = [20, 25, 29].includes(frameHeight) ? frameHeight : 25
   const thickness = Number(i.detail.match(/([0-9.]+) cm mattress/)?.[1])
   const foam = [13, 20, 24.13].includes(thickness) ? thickness : 20
-  const height = 50 + foam
+  const surface = base + foam
+  const height = surface + 25
+  const leg = 10
   const frame = group(p)
   frame.scale.set(195 / 152, 100 / height, 210 / 190)
   const fabric = mat(i.color, 'fabric')
   for (const sign of [-1, 1]) {
     for (const x of [7, 69]) {
-      for (const z of [-88, 88]) cyl(frame, '#27221f', sign * x, 5, z, 3.2, 10, 2.6)
+      for (const z of [-88, 88]) cyl(frame, '#27221f', sign * x, leg / 2, z, 3.2, leg, 2.6)
     }
-    block(frame, fabric, sign * 38, 17.5, 0, 76, 15, 190, 1.5)
+    block(frame, fabric, sign * 38, (leg + base) / 2, 0, 76, base - leg, 190, 1.5)
   }
   // Allow half a centimetre for the fitted bedding around the foam.
-  block(frame, mat('#ebe6db', 'fabric'), 0, 25 + foam / 2, -0.5, 151, foam, 189, 4)
-  const bedding = group(p, 0, ((25 + foam - 0.1 - 57 * 0.7) * 100) / height, 0)
+  block(frame, mat('#ebe6db', 'fabric'), 0, base + foam / 2, -0.5, 151, foam, 189, 4)
+  // Translate the sheet to the mattress top. Keep the same vertical drop
+  // from that point for every frame instead of stretching the duvet.
+  const bedding = group(p, 0, ((surface - 0.1 - 57 * 0.7) * 100) / height, 0)
   bedding.scale.y = 70 / height
   return bedding
 }

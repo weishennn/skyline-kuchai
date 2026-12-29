@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { make, preset, problems, modelKey, deskChoices, box } from '../src/plan.js'
+import { make, defaultHome, problems, modelKey, deskChoices, box } from '../src/plan.js'
 import { deskAt, deskBedGap, drawerIssue, drawerTrial, comparePanel } from '../src/desks.js'
 import { familyPlan } from '../src/cloud.js'
 
 test('Bedroom 2 keeps its queen, chair and relocated cupboard when swapping the 80 cm desk', () => {
-  const items = preset('malm165').filter((i) => i.room === 'second')
+  const items = defaultHome().filter((i) => i.room === 'second')
   Object.assign(
     items.find((i) => i.key === 'slim'),
     { x: 538.6, z: 104.5, r: 90 },

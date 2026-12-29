@@ -37,6 +37,10 @@ const viewing = new Set([
   'info',
   'tour',
   'ideas',
+  'products',
+  'tryProduct',
+  'stopProduct',
+  'backProducts',
 ])
 export function createAccess(state, initialDimensions) {
   let editing = false
@@ -51,6 +55,14 @@ export function createAccess(state, initialDimensions) {
     },
     allows(command) {
       return editing || viewing.has(command)
+    },
+    allowsPreview(command) {
+      return command === 'applyProduct'
+        ? editing
+        : viewing.has(command) &&
+            !['products', 'tryProduct', 'ideas', 'save', 'shareView', 'settings', 'info', 'tour'].includes(
+              command,
+            )
     },
     switchTo(next) {
       if (next === editing) return
