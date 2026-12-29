@@ -35,7 +35,9 @@
       <nav class="modes" aria-label="View">
         <button data-a="3d"><i data-i="Box"></i>3D<span> view</span></button>
         <button data-a="2d"><i data-i="Scan"></i><span>Floor plan</span><b>2D</b></button>
+        <button data-a="walk" title="Walk through the apartment"><i data-i="Footprints"></i>Walk</button>
       </nav>
+      <button class="primary dark leave" data-a="leave"><i data-i="LogOut"></i>Exit walk</button>
       <div class="actions">
         <button data-a="undo" class="icon" title="Undo (⌘Z)"><i data-i="Undo2"></i></button>
         <button data-a="redo" class="icon" title="Redo (⌘⇧Z)"><i data-i="Redo2"></i></button><em></em>
@@ -55,7 +57,7 @@
             <i data-i="DoorOpen"></i><span id="roomName">Master bedroom</span><i data-i="ChevronDown"></i>
           </button>
           <button data-a="layouts" class="layout">
-            <i data-i="Layers"></i><span id="layoutName">Plan layout</span><i data-i="ChevronDown"></i>
+            <i data-i="Layers"></i><span id="layoutName">Single desk</span><i data-i="ChevronDown"></i>
           </button>
         </div>
         <div class="top-right">
@@ -80,6 +82,33 @@
           <button id="scale" data-a="reset" title="Reset camera">100%</button>
           <button class="icon" data-a="plus" title="Zoom in"><i data-i="Plus"></i></button>
           <em></em><button class="icon" data-a="reset" title="Fit to view"><i data-i="Scan"></i></button>
+        </div>
+        <div id="tourHud" hidden>
+          <button data-a="location" class="float room">
+            <i data-i="MapPin"></i><span id="where"></span><i data-i="ChevronDown"></i>
+          </button>
+          <span id="walkPreview" hidden></span>
+          <button class="float" id="mini" data-a="minimap" title="Toggle mini map">
+            <svg viewBox="-48 -77 1036 1170" aria-label="Your position in the apartment"></svg>
+            <i data-i="Map"></i>
+          </button>
+          <div id="joystick" role="group" aria-label="Drag to walk">
+            <i data-i="ChevronUp"></i><i data-i="ChevronRight"></i><i data-i="ChevronDown"></i
+            ><i data-i="ChevronLeft"></i>
+            <div id="stick"></div>
+          </div>
+          <div id="walkHelp">
+            <span><strong>W A S D</strong> Move</span><span>Drag to look</span
+            ><span>Click floor to walk</span>
+          </div>
+          <div class="walker-actions">
+            <button class="icon float" data-a="recenter" title="Reset position">
+              <i data-i="LocateFixed"></i>
+            </button>
+            <button class="icon float" data-a="walkHelp" title="Walking controls">
+              <i data-i="CircleHelp"></i>
+            </button>
+          </div>
         </div>
         <div id="toast" role="status"></div>
       </section>

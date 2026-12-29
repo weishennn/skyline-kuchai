@@ -204,6 +204,20 @@ export function preset(mode) {
   const kit = gifts()
   if (mode === 'shell') return kit
   const master = (k, x, z, r = 0) => make(k, 'master', x + 10, z + 54, r)
+  // Clear aisle keeps the reference bed and desk. With PAX in Bedroom 2
+  // the two shallow display cabinets leave 62 cm at the foot of the bed.
+  if (mode === 'aisle')
+    return [
+      master('malm', 205, 221.5, 270),
+      master('desk', 81, 41),
+      master('regular', 58, 97, 180),
+      master('cabinet', 19.5, 258.5, 90),
+      master('cabinet', 19.5, 381.5, 90),
+      make('pax', 'second', 372, 159, 90),
+      make('desk', 'second', 510, 96),
+      make('small', 'second', 510, 190, 180),
+      ...kit,
+    ]
   const split = mode === 'split',
     compact = mode === 'compact'
   return [
@@ -237,14 +251,19 @@ export function preset(mode) {
             master('regular', 83, 87, 180),
             master('small', 227, 87, 180),
           ]
-        : [
-            master('desk', 80, 41),
-            master('desk', 240, 41),
-            master('regular', 80, 89, 180),
-            master('small', 233, 89, 180),
-          ]),
+        : // Keep the chair left of the bed so its 70 cm base clears the frame when pulled back.
+          [master('desk', 81, 41), master('regular', 58, 97, 180)]),
     ...kit,
   ]
+}
+// Compare the requested pair even when a desk was omitted or moved to another room.
+export function masterFit(items = []) {
+  const [left, , right] = rooms.master[2][0]
+  const width = right - left
+  const fullWidth = catalog.desk[2]
+  const desks = items.filter((i) => i.key === 'desk' && i.w === fullWidth)
+  const needed = (desks[0]?.w ?? fullWidth) + (desks[1]?.w ?? fullWidth)
+  return { width, needed, shortfall: Math.max(0, needed - width) }
 }
 export const round = (n) => Math.round(n * 10) / 10
 export const size = (i) => (i.r % 180 ? [i.d, i.w] : [i.w, i.d])
@@ -255,7 +274,36 @@ export function box(i) {
 function area([a, b, c, d], [x, z, u, v]) {
   return Math.max(0, Math.min(c, u) - Math.max(a, x)) * Math.max(0, Math.min(d, v) - Math.max(b, z))
 }
-export const contained = (i) => i.w * i.d - rects(i.room).reduce((a, r) => a + area(box(i), r), 0) < 0.01
+export const contained = (i) => {
+  const footprint = box(i)
+  return i.w * i.d - rects(i.room).reduce((a, r) => a + area(footprint, r), 0) < 1e-7
+}
+
+// A closest legal centre on each axis is either the requested coordinate or flush
+// against a wall. Test the whole footprint across the union of floor rectangles so
+// an item can straddle a floor seam, but cannot cross the inside corner of an L.
+export function fitInside(i, targetX = i.x, targetZ = i.z) {
+  const [w, d] = size(i)
+  if (![targetX, targetZ, w, d].every(Number.isFinite) || w <= 0 || d <= 0) return null
+  const xs = new Set([targetX])
+  const zs = new Set([targetZ])
+  for (const [left, top, right, bottom] of rects(i.room)) {
+    xs.add(left + w / 2).add(right - w / 2)
+    zs.add(top + d / 2).add(bottom - d / 2)
+  }
+  let nearest = null
+  let best = Infinity
+  for (const x of xs) {
+    for (const z of zs) {
+      const distance = (x - targetX) ** 2 + (z - targetZ) ** 2
+      if (distance >= best || !contained({ ...i, x, z })) continue
+      if (distance === 0) return [x, z]
+      nearest = [x, z]
+      best = distance
+    }
+  }
+  return nearest
+}
 function swing(i) {
   const [l, t, r, b] = box(i)
   return doors.some(([x, z, dx, dz, room]) => {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { buildInterior, balconySlider } from './interior.js'
 import { group, block, plane, shade, mat, windowScene, floor, furniture, cyl } from './models.js'
 import {
   rooms,
@@ -94,6 +95,8 @@ export function createView(stage, get) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-400, 400, 400, -400, 1, 10000),
     sun = lights(scene)
+  const eye = new T.PerspectiveCamera(68, 1, 1.2, 3600)
+  const daylight = new T.Color(0xeaf1f1)
   const ray = new T.Raycaster(),
     ground = new T.Plane(new T.Vector3(0, 1, 0), 0)
   let W = 1,
@@ -113,7 +116,14 @@ export function createView(stage, get) {
   let centerX = 0,
     centerZ = 0
   function updateScene() {
-    const { room } = get()
+    const walking = get().mode === 'walk'
+    const room = walking ? 'all' : get().room
+    scene.background = walking ? daylight : null
+    if (renderer) {
+      renderer.shadowMap.autoUpdate = !walking
+      renderer.shadowMap.needsUpdate = true
+      renderer.setPixelRatio(Math.min(walking ? 1.45 : 2, devicePixelRatio || 1.5))
+    }
     if (shell) {
       for (const child of shell.children)
         if (child.isMesh && child.geometry.type === 'PlaneGeometry' && child.geometry.parameters.width !== 1)
@@ -132,7 +142,13 @@ export function createView(stage, get) {
       }
     walls3 = walls
       .filter((w) => all || w.ids.includes(room))
-      .map((w) => wall(shell, w, room))
+      .map((w) => {
+        if (walking && w.k === 'slider') {
+          balconySlider(shell, w)
+          return null
+        }
+        return wall(shell, w, room)
+      })
       .filter(Boolean)
     if (['living', 'dining', 'kitchen', 'hall', 'foyer', 'balcony'].includes(room)) {
       // Leave open areas unfenced. Only show the portions of shared walls along this space.
@@ -142,6 +158,18 @@ export function createView(stage, get) {
           p.visible = false
       }
     }
+    if (walking) {
+      buildInterior(shell)
+      for (const p of walls3) {
+        p.userData.cut.high.visible = true
+        p.userData.cut.low.visible = false
+      }
+      sun.position.set(160, 830, -310)
+      sun.target.position.set(460, 0, 480)
+      Object.assign(sun.shadow.camera, { left: -820, right: 820, bottom: -820, top: 820, near: 5, far: 2550 })
+      sun.shadow.camera.updateProjectionMatrix()
+      if (highlight) scene.remove(highlight)
+    }
     updateItems()
   }
   function updateItems() {
@@ -149,7 +177,7 @@ export function createView(stage, get) {
     model = group(scene)
     const s = get()
     items = s.items
-      .filter((i) => !i.hidden && (s.room === 'all' || s.room === i.room))
+      .filter((i) => !i.hidden && (s.mode === 'walk' || s.room === 'all' || s.room === i.room))
       .map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
     draw()
   }
@@ -184,6 +212,24 @@ export function createView(stage, get) {
     if (!W || !H) return
     canvas.hidden = top
     svg.style.display = top ? 'block' : 'none'
+    if (mode === 'walk' && s.walk && renderer) {
+      const { x, z, yaw, pitch, height } = s.walk
+      const aspect = W / H
+      eye.aspect = aspect
+      eye.fov =
+        aspect < 1
+          ? Math.min(95, 68 + (1 - aspect) * 50)
+          : Math.max(56, Math.min(73, (2 * Math.atan(1.08 / aspect)) / rad))
+      eye.position.set(x, height, z)
+      eye.rotation.set(pitch, -yaw, 0, 'YXZ')
+      eye.updateProjectionMatrix()
+      eye.updateMatrixWorld()
+      const ratio = renderer.getPixelRatio()
+      if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
+        renderer.setSize(W, H, false)
+      renderer.render(scene, eye)
+      return
+    }
     const has3d = !!renderer
     const el = document.querySelector('#scale')
     if (el) el.textContent = Math.round(zoom * 100) + '%'
@@ -322,6 +368,12 @@ export function createView(stage, get) {
     updateScene,
     updateItems,
     point,
+    walkTarget(x, y) {
+      ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, eye)
+      const hit = ray.intersectObjects([shell, model], true).find((h) => h.object.material.depthWrite)
+      if (!hit || hit.point.y > 1 || hit.point.y < -0.05) return null
+      return [hit.point.x, hit.point.z]
+    },
     screen,
     pick,
     thumb,

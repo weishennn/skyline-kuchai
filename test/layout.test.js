@@ -1,17 +1,75 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { preset, make, bounds, doors, problems, box, parseSizes, contained, walls } from '../src/plan.js'
-test('Reference plan preserves true furniture sizes and reports the 10 cm overrun', () => {
+import {
+  preset,
+  make,
+  bounds,
+  doors,
+  problems,
+  box,
+  parseSizes,
+  contained,
+  walls,
+  masterFit,
+  fitInside,
+  rooms,
+} from '../src/plan.js'
+test('Reference layout keeps one real desk and chair inside the unmodified master bedroom', () => {
   const layout = preset('plan')
   assert.deepEqual(bounds('master'), [10, 54, 320, 499])
   const [bed, pax, ...rest] = layout
   assert.deepEqual([bed.w, bed.d], [195, 210])
   assert.equal(box(bed)[0] - box(pax)[2], 34)
-  assert.equal(rest.filter((i) => i.key === 'desk' && i.w === 160 && i.d === 80).length, 2)
+  const personal = rest.filter((i) => !i.gift)
   assert.deepEqual(
-    problems(layout).map((p) => p.text),
-    ['10 cm past the room boundary'],
+    personal.map((i) => i.key),
+    ['desk', 'regular'],
   )
+  const [desk, chair] = personal
+  assert.deepEqual([desk.w, desk.d], [160, 80])
+  assert.ok(box(chair)[2] < box(bed)[0])
+  assert.deepEqual(problems(layout), [])
+})
+test('The full-size desk pair remains 10 cm too wide, regardless of which preset is displayed', () => {
+  const shell = structuredClone({ walls, rooms })
+  for (const mode of ['plan', 'aisle', 'compact', 'split', 'shell']) {
+    const items = preset(mode)
+    assert.deepEqual(masterFit(items), { width: 310, needed: 320, shortfall: 10 })
+    for (const item of items) assert.deepEqual(fitInside(item), [item.x, item.z])
+  }
+  assert.deepEqual({ walls, rooms }, shell)
+})
+test('Clamping a second desk against the wall yields an overlap, never a moved partition', () => {
+  const desk = make('desk', 'master', 90, 94)
+  const other = make('desk', 'master', 250, 94)
+  const before = structuredClone(other)
+  const [x, z] = fitInside(other)
+  assert.deepEqual([x, z], [240, 94])
+  assert.deepEqual(other, before)
+  assert.equal(problems([desk, { ...other, x, z }])[0].text, 'Overlaps UTMANING')
+  assert.equal(fitInside({ ...desk, w: 320 }), null)
+})
+test('L-shaped spaces use the nearest valid leg, including valid placements across floor seams', () => {
+  const piece = make('custom', 'master', 100, 374, 0, { w: 80, d: 50 })
+  assert.deepEqual(fitInside(piece), [100, 374])
+  assert.deepEqual(fitInside(piece, 180, 391), [170, 391])
+  assert.deepEqual(fitInside(piece, 258, 382), [258, 349])
+  assert.deepEqual(fitInside(piece, 400, 0), [280, 79])
+  assert.equal(fitInside({ ...piece, w: 201, d: 321 }), null)
+  const worktop = make('custom', 'kitchen', 738, 920, 0, { w: 100, d: 60 })
+  assert.deepEqual(fitInside(worktop), [738, 920])
+  assert.deepEqual(fitInside(worktop, 810, 930), [810, 923])
+})
+test('Rotated and hidden items obey the same bounds, including sub-centimetre positions', () => {
+  const desk = make('desk', 'master', 400, 0, 90, { hidden: true })
+  assert.deepEqual(fitInside(desk), [280, 134])
+  const rotated = { ...desk, w: 320, d: 80.1 }
+  const [x, z] = fitInside(rotated)
+  assert.deepEqual([x, z], [279.95, 214])
+  assert.ok(contained({ ...rotated, x, z }))
+  assert.equal(fitInside({ ...rotated, r: 0 }), null)
+  assert.equal(fitInside({ ...rotated, w: 446 }), null)
+  assert.equal(fitInside(desk, NaN, 0), null)
 })
 test('Developer shell contains only marked groups, and optional bedrooms start empty', () => {
   const shell = preset('shell')
@@ -59,4 +117,28 @@ test('Pasted listing dimensions convert to centimetres without inventing absent 
   assert.deepEqual(parseSizes('https://example.org/Oak-Table-110x80x74cm'), [110, 80, 74])
   assert.deepEqual(parseSizes('H 80 cm W 35 cm D 45 cm'), [35, 45, 80])
   assert.equal(parseSizes('https://example.org/a.134538.9504040'), null)
+})
+
+test('Clear aisle keeps original sizes, both workstations and cabinets, and Bedroom 3 empty', () => {
+  const items = preset('aisle')
+  const own = items.filter((i) => !i.gift)
+  assert.deepEqual(problems(items), [])
+  assert.deepEqual(own.map((i) => i.key).sort(), [
+    'cabinet',
+    'cabinet',
+    'desk',
+    'desk',
+    'malm',
+    'pax',
+    'regular',
+    'small',
+  ])
+  assert.equal(own.filter((i) => i.room === 'third').length, 0)
+  assert.equal(own.filter((i) => i.room === 'second').length, 3)
+  for (const i of own) {
+    const normal = make(i.key, i.room, i.x, i.z)
+    assert.deepEqual([i.w, i.d, i.h], [normal.w, normal.d, normal.h])
+  }
+  const foot = box(own.find((i) => i.key === 'malm'))[0]
+  for (const i of own.filter((i) => i.key === 'cabinet')) assert.equal(foot - box(i)[2], 62)
 })
