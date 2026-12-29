@@ -103,7 +103,10 @@ import {
 import { createTour } from './tour.js'
 import { createView } from './view.js'
 import { workspace, connectFamily, familyCache } from './family-ui.js'
-import { deskAt, drawerIssue, comparePanel, deskBedGap } from './desks.js'
+import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
+import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
+import { dimensionOverlay } from './dimensions.js'
+import { measurementList, bindMeasurementSearch } from './measurements.js'
 const iconset = {
   Box,
   Scan,
@@ -256,6 +259,10 @@ const state = {
   snap: true,
   dirty: false,
 }
+const dimensionKey = 'skyline-show-dimensions'
+try {
+  state.dimensions = localStorage.getItem(dimensionKey) !== 'off'
+} catch {}
 const params = new URLSearchParams(location.search)
 // The furnished apartment has its own autosave. A pre-existing design can
 // still be opened and edited without either workspace replacing the other.
@@ -361,10 +368,22 @@ try {
 }
 // A desk comparison affects the renderer only. Keep edits, undo and sync
 // attached to the actual layout until someone picks "Use this desk".
-let deskPreview = null
+let deskPreview = null,
+  previewSeat = null
+const previewItem = (i) =>
+  i.id === deskPreview?.id
+    ? deskPreview
+    : deskPreview?.drawerOpen && i.id === previewSeat?.id
+      ? previewSeat
+      : i
+function toggleDrawer(open) {
+  const { issue, chair } = open ? drawerTrial(deskPreview, state.items) : {}
+  deskPreview.drawerOpen = open && !issue
+  previewSeat = chair || null
+}
 const view = createView(stage, () =>
   deskPreview && !state.trial && state.mode !== 'walk' && deskPreview.id === state.selected
-    ? { ...state, items: state.items.map((i) => (i.id === deskPreview.id ? deskPreview : i)) }
+    ? { ...state, items: state.items.map(previewItem) }
     : state,
 )
 const tray = createTray({ closePop })
@@ -490,6 +509,10 @@ function cameraLabel() {
   el.setAttribute('aria-label', el.title)
 }
 function uiMode() {
+  const toggle = $('.unit-toggle')
+  toggle.setAttribute('aria-pressed', String(state.dimensions))
+  toggle.title = (state.dimensions ? 'Hide' : 'Show') + ' dimensions (cm + ft)'
+  toggle.setAttribute('aria-label', toggle.title)
   for (const n of ['2d', '3d', 'walk', 'measure', 'pan', 'select']) {
     const el = $('[data-a="' + n + '"]')
     el.classList.toggle('active', n === state.tool || n === state.mode)
@@ -522,19 +545,10 @@ function title(i) {
       : '')
   )
 }
-const dims = (i) => [i.w, i.d, i.h].map(round).join(' × ') + ' cm'
-const brief = (i) =>
-  i.key === 'duov3'
-    ? 'Black · RM399 · Low setting'
-    : i.key === 'glass' && i.gift
-      ? 'Developer inclusion unconfirmed'
-      : i.form === 'desk'
-        ? i.w + ' × ' + i.d + ' cm'
-        : i.form === 'bed' && i.key === 'malm' && i.w === 195 && i.d === 210
-          ? '180 × 200 cm mattress'
-          : i.form === 'chair'
-            ? 'Secretlab · Stealth'
-            : dims(i)
+function pieceSizes(i, compact = false) {
+  const span = compact ? [i.w, i.d] : [i.w, i.d, i.h]
+  return metric(span) + '<br>' + imperial(span)
+}
 function itemRow(i) {
   return (
     '<div class="row ' +
@@ -544,24 +558,18 @@ function itemRow(i) {
     '">' +
     imageFor(i) +
     '<span class="phone-size">' +
-    (i.key === 'glass' && i.gift
-      ? 'To confirm'
-      : all() || i.parked
-        ? esc(roomName(i.room))
-        : i.key === 'duov3'
-          ? 'RM399'
-          : i.form === 'chair'
-            ? i.key === 'small'
-              ? 'Small'
-              : 'Regular'
-            : i.w + ' × ' + i.d + ' cm') +
+    (all() || i.parked ? esc(roomName(i.room)) : pieceSizes(i, true)) +
     '</span>' +
     '<span class="copy"><strong>' +
     title(i) +
     '</strong><small>' +
-    esc(
-      i.parked ? roomName(i.room) + ' · ' + i.w + ' × ' + i.d + ' cm' : all() ? roomName(i.room) : brief(i),
-    ) +
+    (all() || i.parked ? esc(roomName(i.room)) + '<br>' : '') +
+    (i.key === 'duov3'
+      ? 'RM399 · Low setting<br>'
+      : i.key === 'glass' && i.gift
+        ? 'Unconfirmed gift<br>'
+        : '') +
+    pieceSizes(i) +
     '</small></span></button>' +
     (i.parked
       ? '<button class="restore-piece" data-a="move:' +
@@ -604,8 +612,8 @@ function chairOption() {
     gap,
     html:
       '<div class="aisle-check"><strong>' +
-      gap +
-      ' cm behind the chair</strong> · ' +
+      lengthLabel(gap) +
+      ' behind the chair</strong> · ' +
       (gap < 44 ? 'Path blocked' : '44 cm walker fits') +
       '<br><button data-a="testChairs">' +
       (tucked ? 'Pull both chairs out 30 cm' : 'Tuck both chairs in') +
@@ -645,12 +653,10 @@ function roomNotes(room) {
     const gap = deskBedGap(desk, state.items)
     return (
       '<div class="unplaced"><b>' +
-      (gap !== null ? gap + ' cm from desk to bed' : esc(desk.name)) +
+      (gap !== null ? lengthLabel(gap) + ' from desk to bed' : esc(desk.name)) +
       '</b>' +
-      desk.w +
-      ' × ' +
-      desk.d +
-      ' cm · ' +
+      sizeLabel([desk.w, desk.d]) +
+      ' · ' +
       esc(desk.detail) +
       '. The desk-to-bed measurement excludes the chair and open drawers.</div>'
     )
@@ -726,8 +732,8 @@ function ui() {
     if (range) {
       range.oninput = () => {
         deskPreview.h = Number(range.value)
-        $('.desk-lift b').textContent = deskPreview.h + ' cm'
-        if (deskPreview.drawerOpen && drawerIssue(deskPreview, state.items)) deskPreview.drawerOpen = false
+        $('.desk-lift b').textContent = lengthLabel(deskPreview.h)
+        if (deskPreview.drawerOpen) toggleDrawer(true)
         view.updateItems()
       }
       range.onchange = () => ui()
@@ -744,15 +750,12 @@ function ui() {
     stored = state.items.filter((i) => i.parked),
     storage = state.tab === 'storage',
     list = storage ? stored : here().filter((i) => !i.parked && !!i.gift === isgift)
-  const [x1, z1, x2, z2] = bounds(state.room)
+  const [x1, z1, x2, z2] = rects(state.room)[0]
+  const mainSpan = all() ? [930, 1050] : [x2 - x1, z2 - z1]
   const roomSize =
-    state.room === 'master'
-      ? '3.10 × 3.20 m + entry'
-      : all()
-        ? '920 sq ft'
-        : state.room === 'ledge'
-          ? 'Service area'
-          : ((x2 - x1) / 100).toFixed(2) + ' × ' + ((z2 - z1) / 100).toFixed(2) + ' m'
+    state.room === 'ledge'
+      ? 'All dimensions'
+      : '<span>' + metric(mainSpan) + '<br>' + imperial(mainSpan) + '</span>'
   const space = storage ? 'Stored pieces' : 'Room items'
   const issues = problems(here())
   const n = issues.length
@@ -776,13 +779,13 @@ function ui() {
       shortfall +
       ' cm short</small></span>'
     : narrow
-      ? 'Narrow aisle · ' + gap + ' cm'
+      ? 'Narrow aisle · ' + lengthLabel(gap)
       : blocked
-        ? 'Chairs · ' + chairs.gap + ' cm'
+        ? 'Chairs · ' + lengthLabel(chairs.gap)
         : n
           ? n + ' fit issues'
           : gap !== null
-            ? gap + ' cm foot gap'
+            ? lengthLabel(gap) + ' foot gap'
             : 'Check layout'
   const notes = storage
     ? ''
@@ -844,7 +847,7 @@ function ui() {
       ? '<div class="store-copy">Choose Place, then drag or tap a spot in ' +
         (all() ? 'any room' : esc(roomName(state.room))) +
         '. Release in a clear spot to save. Rotate to try a different angle.</div>'
-      : '<div class="line-actions"><button data-a="info">' +
+      : '<div class="line-actions"><button data-a="measurements" title="All dimensions">' +
         icon('Ruler') +
         roomSize +
         '</button>' +
@@ -946,9 +949,18 @@ function field(k, label, n, min = 1, max = 1200) {
     max +
     '" value="' +
     round(n) +
-    '" required></label>'
+    '" required><span class="field-feet">' +
+    feet(n) +
+    ' ft</span></label>'
   )
 }
+function updateFeet(input) {
+  const display = input.nextElementSibling
+  if (display?.classList.contains('field-feet')) {
+    display.textContent = Number.isFinite(input.valueAsNumber) ? feet(input.valueAsNumber) + ' ft' : ''
+  }
+}
+document.addEventListener('input', (e) => updateFeet(e.target))
 const dimFields = (i) =>
   '<div class="fields">' +
   field('w', 'Width', i.w) +
@@ -976,7 +988,13 @@ function detail(i) {
       clearances(i, state.items)
         .map(
           ({ gap }, index) =>
-            '<span>' + ['Left', 'Top', 'Right', 'Bottom'][index] + '<strong>' + gap + ' cm</strong></span>',
+            '<span>' +
+            ['Left', 'Top', 'Right', 'Bottom'][index] +
+            '<strong>' +
+            metric([gap]) +
+            '</strong>' +
+            imperial([gap]) +
+            '</span>',
         )
         .join('') +
       '</div><small>Nearest piece or room edge in each direction</small></div>'
@@ -1000,6 +1018,11 @@ function detail(i) {
     btn('duplicate', 'Copy', 'Duplicate') +
     '</div>' +
     '<div class="gap-card live-preview"></div>' +
+    '<div class="item-size"><span>Width × depth × height</span><b>' +
+    metric([i.w, i.d, i.h]) +
+    '</b>' +
+    imperial([i.w, i.d, i.h]) +
+    '</div>' +
     (deskChoices[i.key] && !i.hidden ? primary('compareDesk:' + i.id, 'Layers', 'Compare desks', true) : '') +
     (i.key === 'duov3'
       ? '<div class="note">Duo V3 Black · RM399 before shipping. Modelled at the lowest setting. <a target="_blank" rel="noreferrer" href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726">View on TTRacing ↗</a></div>'
@@ -1138,7 +1161,7 @@ function sourceInfo() {
   )
 }
 function review() {
-  const issues = problems(here().map((item) => (item.id === deskPreview?.id ? deskPreview : item))),
+  const issues = problems(here().map(previewItem)),
     master = all() || state.room === 'master'
   const plan = state.layout === 'plan'
   const { width, needed, shortfall } = masterFit()
@@ -1218,7 +1241,7 @@ function library() {
   showDialog(
     'Add furniture',
     primary('custom', 'Link2', 'Product link or custom size', true) +
-      '<div class="between" style="margin-top:18px"><h3>Furniture library</h3><small>Width × depth · cm</small></div>' +
+      '<div class="between" style="margin-top:18px"><h3>Furniture library</h3><small>Width × depth</small></div>' +
       '<div class="grid">' +
       shop
         .map((k) => {
@@ -1230,9 +1253,7 @@ function library() {
             imageFor(i) +
             title(i) +
             '<small>' +
-            i.w +
-            ' × ' +
-            i.d +
+            pieceSizes(i, true) +
             '</small></button>'
           )
         })
@@ -1284,8 +1305,11 @@ function custom(key) {
     form.elements.url.oninput = form.elements.spec.oninput = () => {
       const triplet = parseSizes(form.elements.spec.value) || parseSizes(form.elements.url.value)
       if (triplet && triplet.every((n) => n >= 1 && n <= 1200)) {
-        ;['w', 'd', 'h'].forEach((n, j) => (form.elements[n].value = triplet[j]))
-        $('#parsed').textContent = 'Found ' + triplet.join(' × ') + ' cm. Confirm the dimension order below.'
+        ;['w', 'd', 'h'].forEach((n, j) => {
+          form.elements[n].value = triplet[j]
+          updateFeet(form.elements[n])
+        })
+        $('#parsed').textContent = 'Found ' + sizeLabel(triplet) + '. Confirm the dimension order below.'
       } else $('#parsed').textContent = 'No full size found. Enter width, depth and height in cm below.'
     }
   }
@@ -1442,7 +1466,8 @@ function openPop(kind, el) {
         )
         .join('') +
       '<hr>' +
-      menu('dimensions', 'Ruler', 'Room dimensions', s.dimensions) +
+      menu('dimensions', 'Ruler', 'Show sizes · cm + ft', s.dimensions) +
+      menu('measurements', 'ClipboardList', 'All dimensions') +
       menu('labels', 'Building2', 'Room labels in 3D', s.labels !== false) +
       menu('snap', 'Grid2x2', 'Snap to walls', s.snap) +
       menu('decor', 'Image', 'Decor & accessories', s.decor) +
@@ -1485,6 +1510,19 @@ function expandIcon() {
     b = $('[data-a="expand"]')
   b.innerHTML = icon(wide ? 'Minimize' : 'Maximize')
   b.title = wide ? 'Show furniture' : 'Expand canvas'
+}
+// The guide is in screen coordinates. The plan SVG uses model centimetres.
+// Nesting the guide under its own viewBox preserves the on-screen scale.
+function exportPlan() {
+  view.render()
+  const plan = $('svg.plan').cloneNode(true)
+  const { x, y, width, height } = plan.viewBox.baseVal
+  const guide = $('#guide').cloneNode(true)
+  guide.setAttribute('viewBox', [0, 0, stage.clientWidth, stage.clientHeight].join(' '))
+  for (const [name, value] of Object.entries({ x, y, width, height })) guide.setAttribute(name, value)
+  guide.append(...Array.from($('#footprint').cloneNode(true).children))
+  plan.append(guide)
+  return new Blob([new XMLSerializer().serializeToString(plan)], { type: 'image/svg+xml' })
 }
 function action(value, el) {
   const [a, id] = value.split(':'),
@@ -1530,8 +1568,8 @@ function action(value, el) {
       ui()
       break
     case 'tryTray':
-      if (!deskPreview || drawerIssue(deskPreview, state.items)) break
-      deskPreview.drawerOpen = !deskPreview.drawerOpen
+      if (!deskPreview) break
+      toggleDrawer(!deskPreview.drawerOpen)
       view.updateItems()
       ui()
       break
@@ -1651,6 +1689,14 @@ function action(value, el) {
     case 'info':
       sourceInfo()
       break
+    case 'measurements':
+      showDialog(
+        'All dimensions',
+        measurementList(state.room, state.items.map(previewItem)) +
+          primary('info', 'Info', 'Measurements & sources', true),
+      )
+      bindMeasurementSearch(dialog)
+      break
     case 'fit':
     case 'compare':
       review()
@@ -1701,6 +1747,14 @@ function action(value, el) {
       view.draw()
       break
     case 'dimensions':
+      state.dimensions = !state.dimensions
+      if (!state.dimensions && state.tool === 'measure') changeTool('select')
+      try {
+        localStorage.setItem(dimensionKey, state.dimensions ? 'on' : 'off')
+      } catch {}
+      uiMode()
+      view.draw()
+      break
     case 'decor':
     case 'pins':
     case 'snap':
@@ -1709,7 +1763,6 @@ function action(value, el) {
       else view.updateItems()
       toast(
         {
-          dimensions: 'Room dimensions',
           decor: 'Decor & accessories',
           pins: 'Gift markers',
           snap: 'Snap to walls',
@@ -1843,11 +1896,7 @@ function action(value, el) {
         ctx.fillRect(0, 0, c.width, c.height)
         ctx.drawImage(source, 0, 0)
         c.toBlob((b) => download(b, 'view.png'))
-      } else
-        download(
-          new Blob([new XMLSerializer().serializeToString($('svg.plan'))], { type: 'image/svg+xml' }),
-          'plan.svg',
-        )
+      } else download(exportPlan(), 'plan.svg')
       break
     case 'tour':
       window.open('https://my.matterport.com/show/?m=Lh7N631SwyH', '_blank', 'noopener,noreferrer')
@@ -1855,7 +1904,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>The cm / ft button toggles room and furniture sizes on this device. Feet are decimal. Tap a piece for height and nearby gaps. View settings → All dimensions lists walls, doors, windows and furniture by room.</p><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -2107,118 +2156,8 @@ document.addEventListener('keydown', (e) => {
     })
   }
 })
-function annotations() {
-  if (
-    state.overhead &&
-    state.mode === '3d' &&
-    state.dimensions &&
-    state.tool !== 'measure' &&
-    !all() &&
-    state.room !== 'ledge'
-  ) {
-    const [x, z, u, v] = rects(state.room)[0]
-    const [l, t] = view.screen(x, z),
-      [r, b] = view.screen(u, v)
-    const line = (x, y, len, angle, text) =>
-      '<g transform="translate(' +
-      x +
-      ' ' +
-      y +
-      ') rotate(' +
-      angle +
-      ')" stroke="#89847b" fill="none" stroke-width="1"><path d="M0 -4v8M0 0H' +
-      (len / 2 - 30) +
-      'M' +
-      (len / 2 + 30) +
-      ' 0H' +
-      len +
-      'm0 -4v8"/><text x="' +
-      len / 2 +
-      '" y="4" fill="#57534d" stroke="none" font-size="12" font-weight="550" text-anchor="middle">' +
-      text +
-      '</text></g>'
-    const top = view.screen(x, z - 18)[1] - 16,
-      right = view.screen(u + 18, v)[0] + 16
-    return (
-      (top > (shortLandscape.matches ? 50 : 74) && r - l > 100
-        ? line(l, top, r - l, 0, ((u - x) / 100).toFixed(2) + ' m')
-        : '') +
-      (right < stage.clientWidth - 9 && b - t > 100
-        ? line(right, t, b - t, 90, ((v - z) / 100).toFixed(2) + ' m')
-        : '')
-    )
-  }
-  if (
-    state.wall === 'low' ||
-    state.annotationAltitude > 77 ||
-    !state.dimensions ||
-    state.mode !== '3d' ||
-    state.tool === 'measure' ||
-    all() ||
-    state.room === 'ledge'
-  )
-    return ''
-  const [x, z, u, v] = bounds(state.room)
-  const end = state.room === 'master' ? 374 : v
-  const width = stage.clientWidth,
-    height = stage.clientHeight
-  const label = (a, b, dist, dir) => {
-    let [l, t] = a,
-      [r, d] = b
-    const theta = Math.atan2(d - t, r - l),
-      length = Math.hypot(r - l, d - t)
-    if (length < 102) return ''
-    const gap = (width < 550 ? 17 : 27) * dir
-    l -= gap * Math.sin(theta)
-    t += gap * Math.cos(theta)
-    r -= gap * Math.sin(theta)
-    d += gap * Math.cos(theta)
-    if (
-      Math.min(l, r) < 9 ||
-      Math.max(l, r) > width - 9 ||
-      Math.min(t, d) < 14 ||
-      Math.max(t, d) > height - 10
-    )
-      return ''
-    if (Math.min(t, d) < 74 && (Math.min(l, r) < (width < 750 ? 165 : 355) || Math.max(l, r) > width - 112))
-      return ''
-    if (Math.max(t, d) > height - 68) return ''
-    const m = length / 2
-    return (
-      '<g transform="translate(' +
-      l +
-      ' ' +
-      t +
-      ') rotate(' +
-      (theta * 180) / Math.PI +
-      ')" stroke="#8b887e" fill="none" stroke-width="1"><path d="M0 -5v10 M0 0H' +
-      (m - 32) +
-      ' M' +
-      (m + 32) +
-      ' 0H' +
-      length +
-      ' M' +
-      length +
-      ' -5v10"/><text x="' +
-      m +
-      '" y="4" text-anchor="middle" stroke="none" fill="#706e66" font-size="12" font-weight="550" transform="rotate(' +
-      (Math.abs(theta) > Math.PI / 2 ? 180 : 0) +
-      ' ' +
-      m +
-      ' 0)">' +
-      (dist / 100).toFixed(2) +
-      ' m</text></g>'
-    )
-  }
-  const nw = view.screen(x, z - 18, 270),
-    ne = view.screen(u, z - 18, 270)
-  const a = view.screen(u + 18, z, -16),
-    b = view.screen(u + 18, end, -16)
-  if (ne[0] <= nw[0] || ne[1] < nw[1] || b[1] <= a[1]) return ''
-  return label(nw, ne, u - x, -1) + label(a, b, end - z, -1)
-}
-state.onDraw = () => {
-  mover.draw()
+state.onDraw = (drawn) => {
+  const occupied = mover.draw(drawn.items)
   cameraLabel()
   const guide = $('#guide')
   if (points.length && state.tool === 'measure') {
@@ -2226,8 +2165,8 @@ state.onDraw = () => {
       b = points[1] || cursor || a
     const [x, y] = view.screen(...a),
       [u, v] = view.screen(...b)
-    const l = (x + u) / 2,
-      t = (y + v) / 2 - 19
+    const l = Math.max(78, Math.min(stage.clientWidth - 78, (x + u) / 2)),
+      t = Math.max(15, Math.min(stage.clientHeight - 15, (y + v) / 2 - 19))
     guide.innerHTML =
       '<g stroke="#b64a24" stroke-width="2" fill="white"><line x1="' +
       x +
@@ -2246,21 +2185,29 @@ state.onDraw = () => {
       '" cy="' +
       v +
       '" r="4"/></g><rect x="' +
-      (l - 41) +
+      (l - 74) +
       '" y="' +
       (t - 13) +
-      '" width="82" height="26" rx="7" fill="#282a27"/><text fill="white" font-size="12" x="' +
+      '" width="148" height="26" rx="7" fill="#282a27"/><text fill="white" font-size="12" x="' +
       l +
       '" y="' +
       (t + 4) +
       '" text-anchor="middle">' +
-      round(distance(a, b)) +
-      ' cm</text>'
-  } else guide.innerHTML = annotations()
+      lengthLabel(distance(a, b)) +
+      '</text>'
+  } else
+    guide.innerHTML = dimensionOverlay(
+      drawn,
+      view.screen,
+      stage.clientWidth,
+      stage.clientHeight,
+      occupied,
+      shortLandscape.matches,
+    )
   const marks = $('#marks')
   let html = ''
   if (state.tool === 'select') {
-    if (all() && state.mode === '3d' && state.labels !== false)
+    if (all() && state.mode === '3d' && !state.dimensions && state.labels !== false)
       for (const id of roomIds) {
         if (['hall', 'ledge', 'foyer', 'balcony', 'yard'].includes(id)) continue
         const [a, b, c, d] = rects(id)[0]

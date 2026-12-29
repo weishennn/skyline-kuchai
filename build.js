@@ -16,7 +16,10 @@ const fonts = ['inter', 'manrope']
   )
   .join('')
 const css =
-  fonts + ['style', 'mobile', 'mobile-walk'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n')
+  fonts +
+  ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions']
+    .map((name) => read('src/' + name + '.css', 'utf8'))
+    .join('\n')
 const page = read('src/page.html', 'utf8')
   .replace('<!--CSS-->', () => '<style>' + css + '</style>')
   .replace(

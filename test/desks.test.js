@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { make, preset, problems, modelKey, deskChoices, box } from '../src/plan.js'
-import { deskAt, deskBedGap, drawerIssue } from '../src/desks.js'
+import { deskAt, deskBedGap, drawerIssue, drawerTrial, comparePanel } from '../src/desks.js'
 import { familyPlan } from '../src/cloud.js'
 
 test('Bedroom 2 keeps its queen, chair and relocated cupboard when swapping the 80 cm desk', () => {
@@ -55,6 +55,54 @@ test('the right drawer pedestal stops a chair from tucking beneath it', () => {
   const chair = make('duov3', 'second', 450, 142, 180)
   assert.equal(problems([desk, chair]).length, 1)
   assert.deepEqual(problems([desk, { ...chair, x: 390 }]), [])
+})
+
+test('side-wall drawer preview pulls the Duo back 5 cm without changing the shared layout', () => {
+  const desk = make('cfdrawer', 'second', 368, 134, 90)
+  const seat = make('duov3', 'second', 398.5, 143.2, 270)
+  const bed = make('queen', 'second', 520, 271.5, 180)
+  const cupboard = make('slim', 'second', 538, 74, 0, { w: 120 })
+  const items = [desk, seat, bed, cupboard]
+  const original = structuredClone(items)
+  assert.equal(deskBedGap(desk, items), 44)
+  assert.match(drawerIssue(desk, items), /TTRacing/)
+  const trial = drawerTrial(desk, items)
+  assert.deepEqual(trial, { issue: '', pull: 5, chair: { ...seat, x: 403.5 } })
+  const preview = [desk, trial.chair, bed, cupboard]
+  assert.deepEqual(problems(preview), [])
+  assert.deepEqual(drawerTrial(desk, preview), { issue: '', pull: 0, chair: null })
+  const html = comparePanel(desk, desk, items, { btn: () => '', esc: (s) => s, icon: () => '' })
+  assert.match(html, /44 cm · 1.44 ft to bed/)
+  assert.match(html, /Open drawer · Chair back 5 cm/)
+  assert.match(html, /74 cm · 2.43 ft/)
+  assert.deepEqual(items, original)
+})
+
+test('drawer preview stops at furniture, fixed walls and door swings', () => {
+  const obstacle = make('custom', 'second', 434, 143, 0, { w: 1, d: 12, h: 14 })
+  for (const [desk, seat, ...rest] of [
+    [make('cfdrawer', 'second', 368, 134, 90), make('duov3', 'second', 398.5, 143.2, 270), obstacle],
+    [make('cfdrawer', 'second', 534, 134, 90), make('duov3', 'second', 564.5, 143.2, 270)],
+    [make('cfdrawer', 'second', 418, 226), make('duov3', 'second', 398, 256.5, 180)],
+  ]) {
+    const items = [desk, seat, ...rest]
+    assert.deepEqual(problems(items), [])
+    const result = drawerTrial(desk, items)
+    assert.match(result.issue, /TTRacing/)
+    assert.equal(result.chair, null)
+    assert.equal(result.pull, 0)
+  }
+})
+
+test('drawer preview never moves unrelated chairs or ignores a second obstruction', () => {
+  const desk = make('cfdrawer', 'second', 368, 134, 90)
+  const seat = make('duov3', 'second', 398.5, 143.2, 270)
+  const unrelated = make('duov3', 'second', 398.5, 250, 270)
+  const blocker = make('custom', 'second', 410, 105, 0, { w: 5, d: 4, h: 74 })
+  const trial = drawerTrial(desk, [desk, unrelated, seat])
+  assert.equal(trial.chair.id, seat.id)
+  assert.equal(drawerTrial(desk, [desk, unrelated, seat, blocker]).chair, null)
+  assert.equal(drawerTrial(desk, [desk, unrelated, { ...seat, hidden: true }]).chair, null)
 })
 
 test('family saves the desk and height but never a local drawer preview', () => {

@@ -1,0 +1,127 @@
+.field-feet {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #6c6c64;
+}
+.grid .product small {
+  line-height: 1.3;
+  font-size: 11px;
+}
+.tools .unit-toggle {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 680;
+  line-height: 1.08;
+  color: #575953;
+}
+.unit-toggle span:last-child {
+  width: 19px;
+  padding-top: 1px;
+  border-top: 1px solid currentColor;
+}
+.tools .unit-toggle[aria-pressed='true'] {
+  color: #a84621;
+  background: #fff0e5;
+}
+.line-actions button:first-child {
+  cursor: pointer;
+  text-align: left;
+}
+.item-size {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  text-align: right;
+  margin: 12px 0;
+  gap: 4px;
+  color: #555852;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.item-size span {
+  align-self: center;
+  grid-row: span 2;
+  text-align: left;
+  max-width: 92px;
+  font-size: 11px;
+}
+.item-size b {
+  color: #282925;
+}
+.list .copy small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.list .row .item {
+  padding-block: 9px;
+}
+.desk-caption {
+  gap: 6px;
+  font-size: 12px;
+  align-items: start;
+}
+.desk-caption b {
+  line-height: 1.6;
+  max-width: 132px;
+}
+.desk-caption span {
+  max-width: 138px;
+  line-height: 1.45;
+  text-align: center;
+}
+.desk-lift {
+  gap: 9px;
+}
+.desk-lift input[type='range'] {
+  flex: 1;
+  width: 0;
+}
+.test-tray {
+  font-size: 12px;
+}
+.desk-links {
+  font-size: 12px;
+  gap: 8px;
+}
+.desk-links button {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .desk-caption b,
+  .desk-caption span {
+    max-width: 49%;
+    font-size: 11px;
+  }
+  .desk-lift label {
+    font-size: 12px;
+  }
+  #tray[data-panel='dock'] .list .row {
+    flex-basis: 114px;
+  }
+  #tray[data-panel='dock'] .phone-size {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .tools .unit-toggle {
+    font-size: 10.5px;
+  }
+  .editing #tray[data-panel='dock']:has(.desk-choice) {
+    height: min(44dvh, 358px);
+  }
+}
+@media (max-width: 355px) {
+  .tools .icon,
+  .zoom .icon {
+    width: 34px;
+  }
+  .test-tray {
+    font-size: 11px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  #hint {
+    display: none;
+  }
+}

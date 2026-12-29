@@ -1,0 +1,128 @@
+.measure-list {
+  font-size: 13px;
+  line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+}
+.measure-list [hidden] {
+  display: none;
+}
+.measure-list dl,
+.measure-list dd {
+  margin: 0;
+}
+.measure-list .measure-reference {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 4px 14px;
+}
+.measure-list p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 10px 0 14px;
+}
+.measure-list input[type='search'] {
+  width: 100%;
+  margin: 0 0 5px;
+  padding: 10px 12px;
+  border: 1px solid #d8d7d0;
+  border-radius: 10px;
+}
+.measure-list summary {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  padding: 13px 4px;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 650;
+}
+.measure-list summary::-webkit-details-marker {
+  display: none;
+}
+.measure-list summary::after {
+  content: '';
+  height: 7px;
+  width: 7px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+  margin: 0 6px 4px auto;
+}
+.measure-list details[open] > summary {
+  color: #a64520;
+}
+.measure-list details[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+.measure-list summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.measure-room {
+  border-bottom: 1px solid var(--border);
+}
+.measure-body {
+  padding-bottom: 10px;
+}
+.measure-list h4 {
+  margin: 6px 0 0;
+  padding: 7px 9px;
+  font-size: 11px;
+  color: #585c54;
+  font-weight: 650;
+  border-radius: 6px;
+  background: var(--soft);
+}
+.measure-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  font-weight: 550;
+}
+.measure-row + .measure-row {
+  border-top: 1px solid #efeee9;
+}
+.measure-row dt {
+  overflow-wrap: anywhere;
+}
+.measure-row dd {
+  text-align: right;
+  min-width: 0;
+}
+.measure-row small {
+  display: block;
+  margin-top: 2px;
+  color: #64685f;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.4;
+}
+.measure-walls > summary {
+  font-size: 13px;
+  min-height: 44px;
+  padding-block: 10px;
+}
+.measure-walls > summary span {
+  font-weight: 500;
+  font-size: 11px;
+  padding: 2px 7px;
+  margin-left: 8px;
+  background: var(--soft);
+  border-radius: 10px;
+}
+@media (max-width: 400px) {
+  .measure-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 58%);
+    font-size: 12px;
+    gap: 8px;
+  }
+  .measure-row small {
+    font-size: 11px;
+  }
+  .measure-list .measure-reference {
+    padding-inline: 8px;
+  }
+}

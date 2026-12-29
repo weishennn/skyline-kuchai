@@ -102,7 +102,13 @@ test('Wall faces bound the usable floor and both shower panels have a walkable s
     const screen = items.find((i) => i.room === room && i.key === 'glass')
     assert.equal(right - box(screen)[2], room === 'bath' ? 70 : 63)
     const opening = left + 115
-    assert.deepEqual(moveWalker([opening, 580], 0, 144, items), [opening, 724])
+    // Enter through the centre of the open door and step past its leaf
+    // before turning to the shower. At z=580 the second door is in the way.
+    const entry = room === 'bath' ? 115 : 268
+    assert.deepEqual(moveWalker([entry, 486], 0, 124, items), [entry, 610])
+    assert.deepEqual(moveWalker([entry, 610], opening - entry, 0, items), [opening, 610])
+    assert.deepEqual(moveWalker([opening, 610], 0, 114, items), [opening, 724])
+    if (room === 'bath2') assert.equal(isWalkable(opening, 580, items), false)
     assert.deepEqual(moveWalker([opening, 724], -66, 0, items), [left + 49, 724])
     assert.ok(!isWalkable(left + 49, 680, items))
     assert.deepEqual(moveWalker([left + 49, 724], 0, -80, items), [left + 49, 704])

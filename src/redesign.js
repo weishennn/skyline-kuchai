@@ -1,4 +1,5 @@
 import { roomIds, rects, roomName, bounds, box, round, size } from './plan.js'
+import { feet, lengthLabel, sizeLabel } from './units.js'
 import {
   carry,
   relocate,
@@ -73,16 +74,12 @@ export function createMover(state, view, { commit, changeTool, toast, ui }, root
     state.trial.storing = drop
     const details = $('.live-preview')
     if (details) {
-      const [w, d] = size(item)
       details.textContent =
         item.name +
         ' · ' +
         item.r +
         '° · ' +
-        w +
-        ' × ' +
-        d +
-        ' cm in plan. ' +
+        (state.dimensions ? sizeLabel(size(item)) + ' in plan. ' : '') +
         (reason
           ? reason + '. Try another angle or drag to an open spot.'
           : 'Release to save. Use Undo to go back.')
@@ -213,62 +210,64 @@ export function createMover(state, view, { commit, changeTool, toast, ui }, root
     // after an overlap and a placement started in Storage.
     save(drop)
   }
-  function measure(i) {
-    if (
-      !i ||
-      i.hidden ||
-      state.mode !== '2d' ||
-      !state.dimensions ||
-      state.tool !== 'select' ||
-      state.room === 'all'
-    )
-      return ''
-    let labels = ''
-    for (const { gap, start, end } of clearances(i, state.items)) {
-      const [x, y] = view.screen(...start),
-        [u, v] = view.screen(...end)
+  function measure(i, items, occupied) {
+    if (!i || i.hidden || !state.dimensions || state.tool !== 'select' || state.mode === 'walk') return ''
+    // These are horizontal distances, even when the view is tilted. Project
+    // both ends at the same elevation and keep the text upright on screen.
+    const [cx, cy] = view.screen(i.x, i.z, i.y)
+    const keepClear = [cx - 42, cy - 16, cx + 42, cy + 16]
+    let lines = '',
+      labels = ''
+    for (const { gap, start, end } of clearances(i, items)) {
+      const [x, y] = view.screen(...start, i.y)
+      const [u, v] = view.screen(...end, i.y)
       const dist = Math.hypot(u - x, v - y)
-      if (dist < 23) continue
-      const midX = (x + u) / 2,
-        midY = (y + v) / 2,
-        vertical = x === u
-      const text = gap + ' cm',
-        width = 8 + text.length * 6.5
-      const rotate = vertical && dist > width + 10 ? 'rotate(-90)' : ''
-      if (!vertical && dist < width * 0.68) continue
-      labels +=
-        '<g transform="translate(' +
-        midX +
-        ' ' +
-        midY +
-        ')" stroke="#295849" fill="none" stroke-width="1.2"><path d="M' +
-        (x - midX) +
-        ' ' +
-        (y - midY) +
-        'L' +
-        (u - midX) +
-        ' ' +
-        (v - midY) +
-        '"/><g transform="' +
-        rotate +
-        '"><rect x="' +
-        -width / 2 +
-        '" y="-9" width="' +
-        width +
-        '" height="18" fill="#fffdf7" rx="6" stroke-width="0.7"/><text fill="#244b40" stroke="none" text-anchor="middle" font-size="11" font-weight="600" y="3.8">' +
-        text +
-        '</text></g></g>'
+      if (!Number.isFinite(dist) || dist < 6) continue
+      const mx = (x + u) / 2,
+        my = (y + v) / 2
+      const text = lengthLabel(gap)
+      const compact = Math.abs(u - x) < text.length * 6.2 + 21
+      const width = compact ? Math.max(51, (String(gap).length + 3) * 6.1 + 10) : text.length * 6.2 + 11
+      const height = compact ? 31 : 20
+      const nx = (y - v) / dist,
+        ny = (u - x) / dist
+      // For tight spaces a callout beside the line leaves both endpoints visible.
+      const offset = (Math.abs(nx) * width + Math.abs(ny) * height) / 2 + 9
+      const inline = Math.abs(u - x) > width + 6 || Math.abs(v - y) > height + 6
+      const positions = inline ? [0, offset, -offset] : [offset, -offset, offset + 14, -offset - 14, 0]
+      for (const shift of positions) {
+        const px = mx + shift * nx,
+          py = my + shift * ny
+        const l = px - width / 2,
+          t = py - height / 2,
+          r = l + width,
+          b = t + height
+        if (l < 3 || t < 3 || r > stage.clientWidth - 3 || b > stage.clientHeight - 3) continue
+        if ([keepClear, ...occupied].some(([a, z, c, d]) => l < c + 3 && r > a - 3 && t < d + 3 && b > z - 3))
+          continue
+        occupied.push([l, t, r, b])
+        const ticks = (a, b) => `M${a - 3 * nx} ${b - 3 * ny}l${6 * nx} ${6 * ny}`
+        const leader = shift ? `M${mx} ${my}L${px} ${py}` : ''
+        lines += `<path d="M${x} ${y}L${u} ${v}${ticks(x, y)}${ticks(u, v)}${leader}" fill="none" stroke="#295849" stroke-width="1.2"/>`
+        const value = compact
+          ? `<tspan x="0" y="-2">${gap} cm</tspan><tspan x="0" y="10" fill="#47685c" font-size="10">${feet(gap)} ft</tspan>`
+          : text
+        labels += `<g transform="translate(${px} ${py})"><rect x="${-width / 2}" y="${-height / 2}" width="${width}" height="${height}" fill="#fffdf7" rx="6" stroke="#427462" stroke-width="0.7"/><text fill="#244b40" text-anchor="middle" font-size="11" font-weight="600" y="4">${value}</text></g>`
+        break
+      }
     }
-    return labels
+    return lines + labels
   }
-  function draw() {
+  function draw(items = state.items) {
+    const occupied = []
     if (!current) {
-      outline.innerHTML = state.selected ? measure(state.items.find((i) => i.id === state.selected)) : ''
-      return
+      const selected = state.selected && items.find((i) => i.id === state.selected)
+      outline.innerHTML = measure(selected, items, occupied)
+      return occupied
     }
     if (drop) {
       outline.innerHTML = ''
-      return
+      return occupied
     }
     const { item, reason } = state.trial
     const [l, t, r, b] = box(item)
@@ -317,7 +316,8 @@ export function createMover(state, view, { commit, changeTool, toast, ui }, root
       ')"><circle r="11" fill="' +
       color +
       '" stroke="white" stroke-width="1.5"/><path d="M-5 -5L6 0L-5 5L-2 0Z" fill="white"/></g>'
-    outline.innerHTML = trace + (reason ? '' : measure(item))
+    outline.innerHTML = trace + (reason ? '' : measure(item, items, occupied))
+    return occupied
   }
   return { active, begin, cancel, aim, rotate, findFit, save, finish, nudge, draw, interrupt }
 }

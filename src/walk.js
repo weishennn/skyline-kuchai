@@ -1,3 +1,4 @@
+import { walkDoorRects } from './doors.js'
 import { studio, box, furnished, roomIds, rects, walls } from './plan.js'
 
 // Coordinates are in cm. A standing walker is approximated by a vertical cylinder.
@@ -6,7 +7,7 @@ const radius = 22
 const height = 180
 const floors = roomIds.filter((id) => id !== 'ledge').flatMap((id) => rects(id).map((r) => ({ id, r })))
 const openings = []
-const structure = []
+const structure = [...walkDoorRects]
 
 for (const { x, z, l, t, v, k } of walls) {
   const span = (a, b) => (v ? [x, z + a, x + t, z + b] : [x + a, z, x + b, z + t])

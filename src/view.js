@@ -1,3 +1,4 @@
+import { buildDoors, updateDoors, doorPlan } from './doors.js'
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
@@ -15,7 +16,6 @@ import {
   rects,
   box,
   contained,
-  doors,
   roomName,
   catalog,
   make,
@@ -85,6 +85,13 @@ function wall(root, w, room) {
   }
   const sill = k === 'high' ? 156 : k === 'window' ? 62 : 0
   const open = k === 'entry' || k === 'door'
+  if (k === 'slider') {
+    for (const sign of [-1, 1]) {
+      block(low, '#7a8485', (sign * 3 * l) / 8, 15, 0, l / 4, 29, t - 0.6)
+      block(low, '#bad0d0', (sign * 3 * l) / 8, 30, 0, l / 4 - 6, 1.2, 3)
+      block(low, '#525859', sign * (l / 4 + 1.5), 18, 4, 2.5, 24, 3.8)
+    }
+  }
   if (k === 'wall' || sill) {
     part(high, 0, k === 'wall' ? 270 : sill)
     part(low, 0, 26, t, '#ede7dc')
@@ -110,26 +117,6 @@ function wall(root, w, room) {
   }
   p.userData.cut = { high, low, v, inward, ids, k, segment: w }
   return p
-}
-// In a cutaway, a low leaf shows which way each door opens. These
-// indicators sit entirely in the same quarter circles as the plan symbols.
-function buildDoorLeaves(shell, room) {
-  for (const [x, z, dx, dz, id] of doors) {
-    if (room !== 'all' && id !== room) continue
-    const vertical = walls.find((w) => w.x === x && w.v && w.ids.includes(id) && w.k === 'door')
-    const theta = (vertical ? 34 : 56) * rad
-    const ux = Math.sign(dx) * Math.cos(theta),
-      uz = Math.sign(dz) * Math.sin(theta)
-    const length = Math.abs(dx) - 5
-    const leaf = group(shell, x, 0, z)
-    leaf.rotation.y = -Math.atan2(uz, ux)
-    block(leaf, '#eae5de', length / 2, 13, 0, length, 26, 3.6, 0.4)
-    block(leaf, '#fffdf7', length / 2, 26.3, 0, length, 0.8, 3.7, 0.25)
-    for (const sign of [-1, 1]) {
-      block(leaf, '#806c55', length - 6, 21, 3.1 * sign, 1.6, 1.6, 3)
-      block(leaf, '#ad946f', length - 10, 21, 4.9 * sign, 9, 1.4, 1.4, 0.5)
-    }
-  }
 }
 function lights(scene) {
   const hemi = new T.HemisphereLight(0xf7faff, 0xf0decc, 1.34)
@@ -170,6 +157,7 @@ export function createView(stage, get) {
     H = 1,
     scale = 1,
     items = [],
+    doors3 = [],
     walls3 = [],
     shell,
     model,
@@ -236,8 +224,8 @@ export function createView(stage, get) {
       }
     }
     buildInterior(shell, { walking, styled, room })
+    doors3 = buildDoors(shell, room, walking)
     if (!walking) {
-      buildDoorLeaves(shell, room)
       if (room === 'master') {
         for (const [x, z, w, d] of [
           [-10, 499, 20, 18],
@@ -350,8 +338,8 @@ export function createView(stage, get) {
       offsetY = shift
       if (mobile) {
         const plan = top || !has3d
-        const dimensions = plan || (s.overhead && s.dimensions && !all && room !== 'ledge')
-        const secondAxis = plan && room === 'master'
+        const dimensions = s.dimensions && (plan || s.overhead)
+        const secondAxis = dimensions && room === 'master'
         const horizontal = shortLandscape.matches
         const upper = Math.min(H * 0.34, (horizontal ? 54 : 92) + (dimensions ? 16 : 0))
         const lower = Math.min(H * 0.26, (horizontal ? 54 : 64) + (secondAxis ? 16 : 0))
@@ -435,13 +423,14 @@ export function createView(stage, get) {
         g.visible =
           i.id === s.selected || s.wall === 'high' || (s.wall === 'auto' && alt < 77 && face > 0.05 && !all)
       }
+      updateDoors(doors3, s, alt)
       selection(!s.trial && s.items.find((i) => i.id === s.selected))
       resizeRenderer(false)
       renderLit(scene, camera)
     }
     s.annotationAngle = az
     s.annotationAltitude = alt
-    if (s.onDraw) s.onDraw()
+    if (s.onDraw) s.onDraw(s)
   }
   function point(x, y) {
     if (get().mode === '2d') return [centerX + (x - W / 2) / scale, centerZ + (y - H / 2) / scale]
@@ -659,29 +648,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
     if (!gap && k !== 'wall')
       markup += path(v ? 'M' + (x + t / 2) + ' ' + z + 'v' + l : 'M' + x + ' ' + (z + t / 2) + 'h' + l)
   }
-  for (const [a, b, c, d, id] of doors)
-    if (all || id === s.room) {
-      markup += path(
-        'M' +
-          (a + c) +
-          ' ' +
-          b +
-          ' H' +
-          a +
-          ' V' +
-          (b + d) +
-          ' A' +
-          Math.abs(c) +
-          ' ' +
-          Math.abs(d) +
-          ' 0 0 ' +
-          (c * d > 0 ? 0 : 1) +
-          ' ' +
-          (a + c) +
-          ' ' +
-          b,
-      )
-    }
+  markup += doorPlan(s.room, k)
   // Coordinates of each symbol are local centimetres at its native size. A single
   // scale converts the drawing to the edited footprint, including rotated items.
   const visible = s.items.filter(
@@ -1017,7 +984,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
     const [l, t, r, b] = box(selected)
     markup += rec(l - 2, t - 2, r - l + 4, b - t + 4, 'none', '#e26931', 3)
   }
-  if (all && !s.trial)
+  if (all && !s.trial && !s.dimensions)
     for (const id of ids) {
       if (['ledge', 'foyer', 'hall'].includes(id)) continue
       const room = rects(id)[0],
@@ -1039,35 +1006,5 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         label(a, b + font * 0.25, name) +
         '</g>'
     }
-  const [a, b, c, d] = bounds(s.room),
-    gap = mobile ? 20 + 13 / k : 34,
-    dy = b - gap,
-    dx = c + gap
-  const dim = (x, y, u, v, n) =>
-    mobile && u * k < 56
-      ? ''
-      : '<g transform="translate(' +
-        x +
-        ' ' +
-        y +
-        ') rotate(' +
-        (v ? 90 : 0) +
-        ')">' +
-        path('M0 -6v12 M0 0h' + u + ' M' + u + ' -6v12') +
-        rec(u / 2 - font * 2.4, -font, font * 4.8, font * 2, '#f6f5f1', 'none', 3) +
-        label(u / 2, font * 0.36, n) +
-        '</g>'
-  markup += dim(all ? 0 : a, dy, all ? 930 : c - a, false, all ? '9.30 m' : ((c - a) / 100).toFixed(2) + ' m')
-  markup += dim(
-    dx,
-    all ? 0 : b,
-    all ? 1050 : d - b,
-    true,
-    all ? '10.50 m' : ((d - b) / 100).toFixed(2) + ' m',
-  )
-  if (s.room === 'master')
-    markup +=
-      dim(a, d + (mobile ? gap : 32), 200, false, '2.00 m') +
-      dim(dx + font * (mobile ? 2 : 3.7), b, 320, true, '3.20 m')
   svg.innerHTML = markup
 }

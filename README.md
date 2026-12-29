@@ -63,6 +63,14 @@ Drag or swipe to look. Hold W / S to move, A / D to sidestep, or use the joystic
 
 The model uses a 160 cm eye height and a 44 cm wide walker. Walls, windows and visible furniture footprints block movement. Interior doors are shown open and the balcony opens in the centre. The ceiling lights and city view are illustrative. The route is a simulation. Verify clearance in person, including chair travel and cabinet doors.
 
+Each of the seven hinged openings uses its original pivot and swing direction. The editor cuts the door leaves down with the walls. The walk view uses full-height doors opened 90° and checks the walker against the panels. The frames, lever handles, veneer, 3.8 cm thick leaves and 211 cm height are model estimates. Opening labels include the jambs.
+
+## Dimensions
+
+Use **cm / ft** beside the ruler to show or hide the overlay on your device. The editor saves this preference separately from the family layout. The whole-home view shows room sizes. Open a room for furniture widths and depths, then tap an item for height and nearby clearances. Small screens skip labels that would cover others. The master entry and the kitchen return are measured separately.
+
+**View settings → All dimensions** lists all the rooms, visible items, wall spans, wall thicknesses and openings. Search by room, item or opening. Values use centimetres and decimal feet, rounded for display. A foot measures exactly 30.48 cm. Enter sizes in centimetres to see the feet conversion as you type.
+
 ## On your phone
 
 Open the same site in portrait or landscape. In portrait, swipe across the furniture strip and tap a piece to edit it. Drag the handle up for the full list or down for more drawing space. Tap the chevron to expand or collapse the panel. In landscape the list moves to the side. The expand icon hides it.

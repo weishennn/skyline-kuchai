@@ -1,5 +1,6 @@
 import { box, make, deskChoices, round, catalog } from './plan.js'
 import { violation } from './placement.js'
+import { feet, lengthLabel, sizeLabel } from './units.js'
 
 const axes = [
   [0, 1],
@@ -43,14 +44,39 @@ export function drawerIssue(desk, items) {
     h: 4.5,
     y: desk.y + desk.h - 6.6,
   })
-  // The Duo model is at its lowest arm position. Only its front half
-  // clears the tray. Keep the full back and other furniture as obstacles.
+  // At low arm height the tray can extend over the seat. Allow only
+  // 10 cm beyond the centre of a standard Duo before the back support.
   const others = items.filter((i) => {
     if (i.id === desk.id) return false
     if (i.key !== 'duov3' || i.r !== (desk.r + 180) % 360 || i.y + (62 * i.h) / 112 > tray.y) return true
-    return (i.x - desk.x) * dx + (i.z - desk.z) * dz < 45.5 * scale
+    return (i.x - desk.x) * dx + (i.z - desk.z) * dz + (10 * i.d) / 65.5 < 45.5 * scale
   })
   return violation(tray, others)
+}
+
+// Only the view gets this temporary chair pose. Check the entire swept
+// footprint so a chair cannot skip over a thin obstacle between steps.
+export function drawerTrial(desk, items) {
+  const issue = drawerIssue(desk, items)
+  const unchanged = { issue, chair: null, pull: 0 }
+  if (!issue || !deskChoices[desk.key]?.range || violation(desk, items)) return unchanged
+  const [dx, dz] = axes[desk.r / 90]
+  for (const seat of items) {
+    if (seat.key !== 'duov3' || seat.hidden || seat.room !== desk.room || seat.r !== (desk.r + 180) % 360)
+      continue
+    const distance = (seat.x - desk.x) * dx + (seat.z - desk.z) * dz
+    if (distance <= 0) continue
+    const rest = items.filter((i) => i.id !== seat.id && i.id !== desk.id)
+    if (drawerIssue(desk, rest) || violation(seat, [desk, ...rest])) continue
+    const limit = 5 * Math.ceil(((45.5 * desk.d) / 60 + seat.d / 2 - distance) / 5)
+    for (let pull = 5; pull <= limit; pull += 5) {
+      const swept = { ...seat, x: seat.x + (dx * pull) / 2, z: seat.z + (dz * pull) / 2, d: seat.d + pull }
+      if (violation(swept, [desk, ...rest])) break
+      const chair = { ...seat, x: seat.x + dx * pull, z: seat.z + dz * pull }
+      if (!drawerIssue(desk, [chair, ...rest])) return { issue: '', chair, pull }
+    }
+  }
+  return unchanged
 }
 
 export function comparePanel(desk, original, items, { btn, esc, icon }) {
@@ -58,8 +84,8 @@ export function comparePanel(desk, original, items, { btn, esc, icon }) {
     bedGap = deskBedGap(desk, items)
   const issue = violation(desk, items)
   const changed = desk.key !== original.key || desk.h !== original.h
-  const sizes = desk.w + ' × ' + desk.d + ' cm'
-  const drawer = option.range ? drawerIssue(desk, items) : ''
+  const sizes = sizeLabel([desk.w, desk.d])
+  const { issue: drawer, pull } = option.range ? drawerTrial(desk, items) : { issue: '', pull: 0 }
   const choices = Object.entries(deskChoices)
     .map(
       ([key, { label, price }]) =>
@@ -86,12 +112,12 @@ export function comparePanel(desk, original, items, { btn, esc, icon }) {
     '<div class="desk-caption"><b>' +
     sizes +
     '</b><span>' +
-    (bedGap !== null ? bedGap + ' cm to bed' : '') +
+    (bedGap !== null ? lengthLabel(bedGap) + ' to bed' : '') +
     '</span></div>' +
     (option.range
       ? '<div class="desk-lift"><label for="deskHeight">Height <b>' +
-        desk.h +
-        ' cm</b></label><input type="range" id="deskHeight" min="' +
+        lengthLabel(desk.h) +
+        '</b></label><input type="range" id="deskHeight" min="' +
         option.range[0] +
         '" max="' +
         option.range[1] +
@@ -99,12 +125,14 @@ export function comparePanel(desk, original, items, { btn, esc, icon }) {
         desk.h +
         '"></div>' +
         '<button class="test-tray" data-a="tryTray" ' +
-        (drawer ? 'disabled' : '') +
+        (drawer && !desk.drawerOpen ? 'disabled' : '') +
         '>' +
         icon('Archive') +
-        (desk.drawerOpen ? 'Close drawer' : 'Open drawer') +
+        (desk.drawerOpen
+          ? 'Close drawer'
+          : 'Open drawer' + (pull ? ' · Chair back ' + lengthLabel(pull) : '')) +
         '</button>'
-      : '<p>Fixed height · 74.5 cm · Three side drawers</p>') +
+      : '<p>Fixed height · ' + lengthLabel(desk.h) + ' · Three side drawers</p>') +
     '<div class="desk-links"><a href="' +
     esc(option.url) +
     '" target="_blank" rel="noreferrer">' +
@@ -116,11 +144,16 @@ export function comparePanel(desk, original, items, { btn, esc, icon }) {
     '<p>' +
     (option.plate
       ? option.plate +
-        ' mm top · ' +
+        ' mm top. Electric lift ' +
         option.range.join('–') +
-        ' cm electric lift. Drawer travel and arm clearance are estimates.'
+        ' cm · ' +
+        option.range.map(feet).join('–') +
+        ' ft. Drawer travel and arm clearance are estimates.'
       : 'Dark oak with a steel frame. Drawer width is estimated.') +
     '</p>' +
+    (pull
+      ? '<p>Opening the drawer moves the chair back ' + lengthLabel(pull) + ' in preview only.</p>'
+      : '') +
     (issue || drawer ? '<p class="desk-warn">' + esc(issue || 'Drawer · ' + drawer) + '</p>' : '') +
     '<p>Prices before delivery. Carbon price is approximate. Preview stays on this device.</p></div>' +
     '<div class="aside-foot"><button class="secondary" data-a="endDesk">Details</button><button class="primary" data-a="useDesk" ' +
