@@ -237,7 +237,15 @@ const state = {
   snap: true,
   dirty: false,
 }
-const storeKey = document.body.dataset.startRoom ? 'skyline-kuchai-furnished-offline-v1' : 'skyline-kuchai-v1'
+const params = new URLSearchParams(location.search)
+// The furnished apartment has its own autosave. A pre-existing design can
+// still be opened and edited without either workspace replacing the other.
+const offline = !!document.body.dataset.startRoom
+const olderKey = offline ? 'skyline-kuchai-bedroom2-study-v1' : 'skyline-kuchai-v1'
+const furnishedKey = offline ? 'skyline-kuchai-furnished-offline-v1' : 'skyline-kuchai-furnished-v1'
+const previous = params.get('project') === 'previous'
+const storeKey = previous ? olderKey : furnishedKey
+let hasEarlier = false
 let local = true,
   undo = [],
   redo = [],
@@ -296,16 +304,9 @@ function restore(data) {
   state.selected = null
 }
 try {
-  const s =
-    localStorage.getItem(storeKey) ||
-    (document.body.dataset.startRoom && localStorage.getItem('skyline-kuchai-bedroom2-study-v1'))
-  if (s) {
-    restore(s)
-    if (!state.dirty && JSON.parse(s).version < 3) {
-      state.items = preset('home')
-      state.layout = 'home'
-    }
-  }
+  hasEarlier = !!localStorage.getItem(olderKey)
+  const saved = localStorage.getItem(storeKey)
+  if (saved) restore(saved)
 } catch {
   local = false
 }
@@ -1104,6 +1105,9 @@ function openPop(kind, el) {
       '<div class="sub">' +
       (local ? 'Saved in this browser' : 'Local save unavailable') +
       '</div>' +
+      (previous || hasEarlier
+        ? menu('switchProject', 'Layers', previous ? 'Open current design' : 'Open earlier design') + '<hr>'
+        : '') +
       menu('export', 'Download', 'Download layout') +
       menu('import', 'Upload', 'Open layout file') +
       menu('capture', 'Camera', 'Export view') +
@@ -1382,6 +1386,16 @@ function action(value, el) {
           state.selected = null
         })
       break
+    case 'switchProject': {
+      const destination = new URL(location.href)
+      destination.searchParams.delete('room')
+      destination.searchParams.delete('walk')
+      destination.searchParams.delete('preview')
+      if (previous) destination.searchParams.delete('project')
+      else destination.searchParams.set('project', 'previous')
+      location.assign(destination.href)
+      break
+    }
     case 'export':
       download(new Blob([snapshot()], { type: 'application/json' }), 'layout.json')
       break
@@ -1783,7 +1797,6 @@ state.onDraw = () => {
   }
   marks.innerHTML = html
 }
-const params = new URLSearchParams(location.search)
 const initialRoom = params.get('room') || document.body.dataset.startRoom
 if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
 else if (state.layout === 'shell') {

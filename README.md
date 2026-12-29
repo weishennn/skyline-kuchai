@@ -6,7 +6,7 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Furnished home
 
-[See the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. If you already have a saved design, download a copy and choose **Furnished home** in the layout menu to edit the new arrangement.
+[See the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. The furnished planner saves separately from the earlier version. If you had a design in this browser, use **Save layout → Open earlier design** to access it. Choose **Open current design** from the same menu to come back.
 
 | Room | Starting furniture | Space to check |
 | --- | --- | --- |
