@@ -103,9 +103,9 @@ export function market(channel, items, editing, { esc, thumb, roomName }) {
     }
     ${banner}
     ${tab === 'mattress' ? mattressPanel(items, room, source, { esc, thumb, link }) : tab !== 'saved' ? `<p>按宽 × 深 × 高显示，按当前摆位试算。试摆不会保存，应用时会把原件移入 Storage。${tab === 'master' ? '双桌或双椅只试换左边一件。' : ''}</p>` : ''}
-    ${grouped.has('床架') ? `<div class="pad-entry"><span>床架单价不含床垫</span>${tab === 'second' ? '<button data-a="products:mattress.second.customlift">试配封闭上掀床</button>' : ''}<button data-a="products:${padTab}">为现有床架选床垫 →</button></div>` : ''}
+    ${grouped.has('床架') ? `<div class="pad-entry"><span>床架单价不含床垫</span>${tab === 'second' ? '<button data-a="products:mattress.second.calista">RM1,000 内 · 双抽屉床 + 床垫</button>' : ''}<button data-a="products:${padTab}">为现有床架选床垫 →</button></div>` : ''}
     ${sections}
-    <p class="shop-note">马来西亚参考价 · 2026-12-29 · 未含运费及安装。起价可能对应其他规格，请在商品页核对所选款式、库存和结账价。3D 外观为示意，购买前请实测净空、柜门、通风及水电位置。</p>
+    <p class="shop-note">马来西亚参考价 · 2026-12-29 · 除另标含运估价外，均未含运费及安装。起价可能对应其他规格，请在商品页核对所选款式、库存和结账价。3D 外观为示意，购买前请实测净空、柜门、通风及水电位置。</p>
     </div>`
 }
 export function previewBar(trial, editing, esc, room) {
@@ -132,7 +132,7 @@ export function previewBar(trial, editing, esc, room) {
       esc(first.warning || first.note || first.product.size.join(' × ') + ' cm') +
       '</small>'
   return `<div><strong>${esc(title)}</strong>${sub}</div><div class="preview-actions">
-    <button data-a="backProducts">返回清单</button>${multiple ? '' : liftButton(first.piece)}
+    <button data-a="backProducts">返回清单</button>${multiple ? '' : liftButton(first.piece, trial.items)}
     <button data-a="stopProduct">退出试摆</button>
     ${editing ? '<button class="try" data-a="applyProduct">应用并保存</button>' : '<button class="try" data-a="editMode">进入 Edit</button>'}</div>`
 }

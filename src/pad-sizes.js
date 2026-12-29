@@ -1,6 +1,9 @@
 // Centimetres, width × length × thickness. The visitor needs only dimensions.
 const sizes = {
   plush: [152, 190, 13],
+  // Seller states Queen and inches. The Malaysian width and length are provisional.
+  magic6: [152, 190, 15.24],
+  spring8: [152, 190, 20.32],
   cabana: [152, 190, 20],
   hotel: [152, 190, 24.13],
   ezbeli: [152, 190, 25],

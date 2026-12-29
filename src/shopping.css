@@ -407,6 +407,44 @@
 .pad-fit a {
   color: #275e48;
 }
+.market .budget-head h3 {
+  margin: 16px 0 4px;
+}
+.market .budget-head p {
+  margin: 4px 0 14px;
+  line-height: 1.55;
+  font-size: 12px;
+  color: #5a6359;
+}
+.pair-cost {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 440;
+}
+.pair-cost strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  color: #224a33;
+  padding-top: 3px;
+}
+.pair-cost span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.more-pads {
+  margin-top: 18px;
+  font-size: 13px;
+}
+.more-pads summary {
+  cursor: pointer;
+  color: #795234;
+  font-weight: 600;
+  padding: 10px 0;
+}
 .pad-entry button {
   background: white;
 }

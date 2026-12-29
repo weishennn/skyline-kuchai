@@ -180,7 +180,11 @@ test('every listed item keeps its dimensions and link through a shared save', ()
   for (const p of products) {
     const i = sample(p, p.rooms[0])
     const [w, d, h] = p.size
-    assert.deepEqual([i.w, i.d, i.h], [w, d, p.divan ? h + (p.frame === 'austex' ? 50 : 45) : h], p.name)
+    assert.deepEqual(
+      [i.w, i.d, i.h],
+      [w, d, p.drawers ? 64.5 : p.divan ? h + (p.frame === 'austex' ? 50 : 45) : h],
+      p.name,
+    )
     assert.equal(sharedProductUrl(p.url), p.url, p.name)
     const [wire] = familyPlan(JSON.stringify({ items: [i] })).items
     assert.equal(wire.url, p.url, p.name)

@@ -2,6 +2,7 @@
 // editor. The parent scales the frame, sheet, folds and pillows as one piece.
 import * as T from 'three'
 import { block, cyl, group, mat, mesh } from './models.js'
+import { drawerSign, isDrawerBed, tray } from './drawer-bed.js'
 
 const { sin, cos, abs, max, min, sqrt, exp, PI } = Math
 const cache = new Map()
@@ -354,6 +355,54 @@ function liftDivan(p, i, pad) {
   return coverPad(group(deck, 0, lid, 0), i, pad || [min(w, 152), min(d, 190), foam], 0)
 }
 
+// Low white platform with a recessed deck and two freestanding drawers.
+// The 30 cm rim is 3.5 cm above the slats. Dimensions below are centimetres.
+function drawerBed(p, i, pad, decor) {
+  const { w, d } = i,
+    sign = drawerSign(i)
+  const foam =
+    pad?.[2] || Math.max(5, Math.min(45, Number(i.detail.match(/([\d.]+) cm mattress/)?.[1]) || 13))
+  const frame = group(p)
+  frame.scale.set(195 / w, 100 / (26.5 + foam + 25), 210 / d)
+  const white = i.color,
+    edge = '#d2cfc6',
+    inner = '#c8bcae'
+  const rail = 1.5,
+    half = w / 2,
+    length = d / 2
+  for (const end of [-1, 1]) {
+    block(frame, white, 0, 15, end * (length - rail / 2), w, 30, rail, 0.21)
+    block(frame, edge, end * (w / 6), 12.5, 0, rail, 25, d - 3)
+  }
+  block(frame, white, -sign * (half - rail / 2), 15, 0, rail, 30, d - 3, 0.2)
+  block(frame, white, sign * (half - rail / 2), 22.5, 0, rail, 15, d - 3, 0.2)
+  const pitch = (d - 13) / 5
+  for (let j = -2; j <= 2; j++) block(frame, inner, 0, 25.75, j * pitch, w - 3, 1.5, Math.max(1, pitch - 10))
+  const across = Math.min(tray.depth, w / 2),
+    span = Math.min(tray.width, Math.max(2, length - 1))
+  for (const end of [-1, 1]) {
+    const offset = sign * (half - across / 2 + (i.showStorage ? across : 0))
+    const drawer = group(frame, offset, 0, (end * (span + tray.gap)) / 2)
+    block(drawer, edge, 0, 2.4, 0, across - 1.8, 1.2, span - 1.8, 0.16)
+    for (const side of [-1, 1])
+      block(drawer, white, 0, 7.8, side * (span / 2 - 0.65), across - 2.8, 12, 1.3, 0.22)
+    block(drawer, white, -sign * (across / 2 - 0.65), 7.8, 0, 1.3, 12, span, 0.2)
+    block(drawer, white, sign * (across / 2 - 0.75), 7.8, 0, 1.5, 12, span, 0.3)
+    block(drawer, '#b4afa4', sign * (across / 2 - 1.6), 13.1, 0, 0.25, 0.58, 16, 0.08)
+    if (decor && end > 0 && i.showStorage && span > 77 && across >= 40) {
+      for (const k of [-1, 1]) {
+        for (let n = 0; n < 3; n++) {
+          const y = 4.55 + n * 3.02
+          const color = k === 1 ? ['#c1c7b8', '#d9d7c7', '#aec0b2'][n] : ['#b3a69b', '#efe8d9', '#cfbba3'][n]
+          block(drawer, mat(color, 'fabric'), -sign * 1, y, k * 22, 32, 3.1, 35, 1.35)
+          block(drawer, mat('#eee9df', 'fabric'), sign * 10, y + 1.52, k * 22, 1.1, 0.11, 32, 0.05)
+        }
+      }
+    }
+  }
+  return coverPad(group(frame, 0, 26.5, 0), i, pad || [min(152, w), min(190, d), foam], 0)
+}
+
 function storageFrame(p, i, pad) {
   const wood = mat(i.color, 'wood'),
     edge = '#191615'
@@ -379,7 +428,7 @@ function raisedDivan(p, i, pad) {
   // 25 cm for pillows, independently of the mattress and base.
   const frameHeight = Number(i.detail.match(/([0-9.]+) cm base/)?.[1])
   const thickness = Number(i.detail.match(/([0-9.]+) cm mattress/)?.[1])
-  const foam = pad ? pad[2] : [13, 20, 24.13, 25].includes(thickness) ? thickness : 20
+  const foam = pad ? pad[2] : [13, 15.24, 20, 20.32, 24.13, 25].includes(thickness) ? thickness : 20
   const base = pad ? i.h - foam - 25 : [20, 25, 29].includes(frameHeight) ? frameHeight : 25
   const surface = base + foam
   const height = surface + 25
@@ -405,12 +454,19 @@ function raisedDivan(p, i, pad) {
 
 export function dressedBed(p, i, decor = true) {
   const lift = i.key === 'queen' && i.detail?.startsWith('Storage divan')
-  const divan = lift || (i.key === 'queen' && i.detail?.startsWith('Raised divan'))
+  const drawers = isDrawerBed(i)
+  const divan = drawers || lift || (i.key === 'queen' && i.detail?.startsWith('Raised divan'))
   const pad =
     Array.isArray(i.padSpec) && i.padSpec.length === 3 && i.padSpec.every((n) => Number.isFinite(n) && n > 0)
       ? i.padSpec
       : null
-  p = lift ? liftDivan(p, i, pad) : divan ? raisedDivan(p, i, pad) : storageFrame(p, i, pad)
+  p = drawers
+    ? drawerBed(p, i, pad, decor)
+    : lift
+      ? liftDivan(p, i, pad)
+      : divan
+        ? raisedDivan(p, i, pad)
+        : storageFrame(p, i, pad)
   if (!p) return
   const [duvet, cuff, rear, front] = sets[i.room] || sets.third
   const fitted = divan || !!pad

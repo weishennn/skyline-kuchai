@@ -27,7 +27,7 @@ function piece(raw, index) {
   if (
     (key === 'queen' &&
       typeof detail === 'string' &&
-      /^(Raised|Storage) divan · (?:(20|25|29|32|33|42\.5) cm base \+ )?(13|20|24\.13|25) cm mattress$/.test(
+      /^(Raised|Storage|Drawer [RL]) divan · (?:(20|25|26\.5|29|32|33|42\.5) cm base \+ )?(13|15\.24|20|20\.32|24\.13|25) cm mattress$/.test(
         detail,
       )) ||
     (key === 'washer' && (detail === 'Dryer' || detail === 'Washer dryer')) ||

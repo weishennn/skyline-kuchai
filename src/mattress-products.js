@@ -1,8 +1,8 @@
 import { padSize } from './pad-sizes.js'
 const ikea = 'https://www.ikea.com/my/en/p/'
 const joy = 'https://www.joyd.my/products/'
-function pad(code, name, price, url, note) {
-  return { code, name, price, size: padSize(code), url, note }
+function pad(code, name, price, url, note, extra = {}) {
+  return { code, name, price, size: padSize(code), url, note, ...extra }
 }
 // Keep the seller's standard single-item price. Basket discounts are conditional.
 export const mattresses = [
@@ -11,7 +11,24 @@ export const mattresses = [
     'DEOKETTI Plush Queen',
     349,
     'https://www.wowshop.com.my/d-tv-deoketti-plush-queen-mattress-2795522023001.html?sku=2795522023001',
-    '高密度泡棉 · 薄款。',
+    '高密度泡棉 · 商家列明 152 × 190 cm，西马免运。',
+    { delivery: 0 },
+  ),
+  pad(
+    'magic6',
+    'MAGICFOAM Queen · 6″',
+    189.99,
+    'https://shopee.com.my/-MAGICFOAM-6-QUEEN-MATTRESS-TILAM-QUEEN-6-INCH-HIGH-DENSITY-SYNTHETIC-FEEL-i.107251758.2024682755',
+    '泡棉 · Shopee 标示 6 英寸 Queen，长宽暂按马来西亚规格，请先问卖家。',
+    { delivery: 31.8, estimated: true },
+  ),
+  pad(
+    'spring8',
+    'MAGICFOAM Premium · 8″',
+    349.99,
+    'https://shopee.com.my/-PREMIUM-SERIES-8-Inch-Queen-Size-Spring-Mattress-Tilam-Queen-Spine-Support-Breathable-Fabric-High-Density-Foam-i.107251758.41384744113',
+    '弹簧加泡棉 · Shopee 标示 8 英寸 Queen，长宽暂估。请先确认尺寸与床板要求。',
+    { delivery: 15.9, estimated: true },
   ),
   pad(
     'cabana',

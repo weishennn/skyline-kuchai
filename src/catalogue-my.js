@@ -28,6 +28,18 @@ add(
   bedrooms,
   '床架',
   'queen',
+  'CALISTA · 双抽屉 Queen',
+  450,
+  [157, 193, 30],
+  'https://www.furnituredirect.com.my/product/calista-queen-size-drawers-bed-base-white/',
+  '白色低床架，需自行组装。两只活动抽屉各 94 × 46 × 12 cm，可选一侧。按 152 × 190 cm 试配，先确认内径和床板间距。',
+  '#e9e6de',
+  { frame: 'calista', divan: true, storage: true, drawers: true, deck: 26.5, deliveryRate: 0.15 },
+)
+add(
+  bedrooms,
+  '床架',
+  'queen',
   'YCH A+B · Queen',
   507,
   [152, 190, 25],

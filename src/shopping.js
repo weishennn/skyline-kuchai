@@ -1,6 +1,7 @@
 import { deskChoices, make, modelKey, box, fitInside, size, round, rects } from './plan.js'
 import { violation, supportedScreen, masterGap } from './placement.js'
 import { products } from './catalogue-my.js'
+import { preferredDrawers, divanSpec, drawerDetail, drawerNotice } from './drawer-bed.js'
 
 // Early saves of the specific 18 mm drawer desk dropped its numeric variant.
 // Restore only that exact base listing at its original dimensions.
@@ -17,13 +18,10 @@ export function listingUrl(item) {
 
 export function sample(p, room) {
   const [w, d, h] = p.size
+  const support = p.deck ?? h
+  const foam = p.drawers ? 13 : p.frame === 'austex' ? 25 : 20
   const detail = p.divan
-    ? (p.storage ? 'Storage' : 'Raised') +
-      ' divan · ' +
-      h +
-      ' cm base + ' +
-      (p.frame === 'austex' ? 25 : 20) +
-      ' cm mattress'
+    ? divanSpec(p.drawers ? 'Drawer R' : p.storage ? 'Storage' : 'Raised', support, foam)
     : p.hinged
       ? 'Hinged · ' + p.name
       : (p.kind === '烘干机' ? 'Dryer · ' : p.kind === '洗烘一体' ? 'Washer dryer · ' : '') +
@@ -32,7 +30,7 @@ export function sample(p, room) {
     name: p.name,
     w,
     d,
-    h: p.divan ? h + (p.frame === 'austex' ? 50 : 45) : h,
+    h: p.divan ? support + foam + 25 : h,
     detail: p.seats === 2 ? 'Two-seat sofa' : detail,
     url: p.url,
     color: p.color,
@@ -139,6 +137,12 @@ export function previewProduct(p, room, items) {
           ? '超出墙面'
           : problem.replace('Overlaps ', '会碰到 '),
     )
+  if (p.drawers) {
+    const check = preferredDrawers(piece, others)
+    piece.detail = drawerDetail(piece, check.sign)
+    if (check.door || !check.canOpen) trial.warning = drawerNotice(check)
+    else trial.note = drawerNotice(check)
+  }
   trial.items = [...others, piece]
   if (room === 'master' && ['wardrobe', 'bed'].includes(piece.form)) {
     const gap = masterGap(trial.items)

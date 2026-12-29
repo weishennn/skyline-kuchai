@@ -1,4 +1,6 @@
 import { acDetail, make, roomIds } from './plan.js'
+import { products } from './catalogue-my.js'
+import { sample } from './shopping.js'
 
 // Keep the original wire types so older tabs can still open the shared home.
 const models = {
@@ -32,8 +34,8 @@ const models = {
   sink: ['sink', { y: 88 }],
 }
 export const sections = [
-  ['常用', 'ac sofa loveseat tv tvunit fridge washer dryer combo liftbed table diningchair'],
-  ['卧室', 'liftbed queen single malm165 malm slim slimpax pax46 pax vanity stool'],
+  ['常用', 'ac sofa loveseat tv tvunit fridge washer dryer combo drawerbed liftbed table diningchair'],
+  ['卧室', 'drawerbed liftbed queen single malm165 malm slim slimpax pax46 pax vanity stool'],
   ['办公', 'cfdrawer magnus desk arise160 arise140 anker160 regular small duov3 office'],
   ['客餐厅', 'sofa loveseat tv tvunit table diningchair cabinet plant'],
   ['家电', 'ac fridge washer dryer combo tv hood hob'],
@@ -53,10 +55,14 @@ export function libraryPiece(id, room, patch = {}) {
             ? 'kitchen'
             : sections[6][1].includes(id)
               ? 'bath'
-              : id === 'liftbed'
+              : id === 'liftbed' || id === 'drawerbed'
                 ? 'second'
                 : 'master'
     if (['table', 'diningchair'].includes(id)) room = 'dining'
+  }
+  if (id === 'drawerbed') {
+    const frame = products.find((p) => p.frame === 'calista')
+    return { ...sample(frame, room), ...patch }
   }
   const [key, defaults] = models[id] || [id, {}]
   return make(key, room, 0, 0, 0, {

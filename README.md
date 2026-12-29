@@ -22,6 +22,10 @@ The [view-only tour](https://skyline-kuchai-family.honedcockatoo32.chatgpt.site/
 
 ## Product links and previews
 
+Use **Edit → Add furniture → 卧室 → CALISTA** to add a separate frame. Select it and choose **抽屉换边** to change the drawer side and see the available clearance. The frame alone includes a placeholder mattress until a product is chosen.
+
+[Compare Queen drawer sets under RM1,000](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress&frame=calista) or [open both drawers in the middle bedroom](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress&frame=calista&show=drawers). Estimated Klang Valley totals include shipping and exclude assembly. The CALISTA preview models two 94 × 46 × 12 cm drawers and a recessed mattress support. A drawer that crosses the door swing appears orange in 2D. Check the internal bed dimensions, slat spacing, mattress compatibility and final delivery fees with the sellers.
+
 Open [Mattresses](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress) to choose a bedroom and pair a pad with the current bed or a catalogue frame. A frame and its mattress move together. Changing only the mattress keeps the frame, its position, and its product link. Use the bedding toggle during preview to check thickness. The price includes both pieces only when a frame price is known. Multi-size starting prices require confirmation. Check the mattress recess and deck height before ordering. An outside dimension alone cannot determine the mattress size.
 
 The owner confirmed four wall-mounted indoor units, one in the living room and one in each bedroom. They appear under **Gifts**. Use **Edit** to adjust the estimated sizes, locations and height. The model uses a 23 cm depth, 29 cm height and 225 cm from floor to bottom edge.

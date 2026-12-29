@@ -110,6 +110,14 @@ import { sharedProductUrl } from './products.js'
 import { listingUrl, compareProducts, sample } from './shopping.js'
 import { choices, sections, labels, libraryPiece } from './library.js'
 import { bedrooms, bedInfo, tryPad, mattressCount } from './bed-pairing.js'
+import {
+  drawerCheck,
+  drawerNotice,
+  drawerDetail,
+  drawerSign,
+  preferredDrawers,
+  isDrawerBed,
+} from './drawer-bed.js'
 import { padProduct } from './mattress-products.js'
 import { padSummary } from './mattress-panel.js'
 import { departments, market, selection, previewBar } from './shopping-ui.js'
@@ -935,6 +943,12 @@ function detail(i) {
     (i.form === 'bed' && !i.hidden && Object.hasOwn(bedrooms, i.room)
       ? primary('products:mattress.' + i.room, 'Layers', '床垫 · Mattresses', true)
       : '') +
+    (isDrawerBed(i) && !i.hidden
+      ? '<div class="note">' +
+        drawerNotice(drawerCheck(i, state.items)) +
+        '</div>' +
+        primary('swapDrawers', 'RotateCw', '抽屉换边', true)
+      : '') +
     (padProduct(i)
       ? '<div class="note"><a target="_blank" rel="noopener noreferrer" href="' +
         esc(padProduct(i).url) +
@@ -1183,7 +1197,9 @@ function custom(key) {
             ? '<p>这会新增一台冷气。发展商配套的四台可在 Gifts 单独移动。自动放置会找空墙，Lift 是机身底部离地高度。</p>'
             : key === 'liftbed'
               ? '<p>封闭上掀床 · 床箱高 32 cm，示意床垫 20 cm，含枕头总高 77 cm。试换现有床可到商品选购。</p>'
-              : '')) +
+              : key === 'drawerbed'
+                ? '<p>床架 RM450，外框高 30 cm。含示意床垫和枕头约 64.5 cm。选中后可换抽屉方向或另配床垫。</p>'
+                : '')) +
       roomOptions(i.room) +
       '<div class="sub" style="padding:16px 0 0">Outer size in cm</div>' +
       dimFields(i) +
@@ -1270,6 +1286,7 @@ function addPiece(j, auto = true) {
     mover.begin(j, { added: true })
     return
   }
+  if (isDrawerBed(placed)) placed.detail = drawerDetail(placed, preferredDrawers(placed, state.items).sign)
   commit(() => {
     state.items.push(placed)
     state.tab = placed.gift ? 'gift' : 'mine'
@@ -1476,11 +1493,13 @@ function showProducts(tab, scroll = 0) {
   if (select) select.onchange = () => showProducts('mattress.' + select.dataset.room + '.' + select.value)
   dialog.scrollTop = scroll
 }
-function tryProducts(id) {
+function tryProducts(id, revealMattress = true) {
   const choices = id.startsWith('pad.') ? id : selection(id)
   if (!choices.length) return
   const result =
-    typeof choices === 'string' ? tryPad(state.items, choices, true) : compareProducts(state.items, choices)
+    typeof choices === 'string'
+      ? tryPad(state.items, choices, revealMattress)
+      : compareProducts(state.items, choices)
   if (result.reason) {
     showProducts(shopTab)
     return
@@ -1488,6 +1507,13 @@ function tryProducts(id) {
   shopScroll = dialog.open ? dialog.scrollTop : 0
   dialog.close()
   deskPreview = previewSeat = null
+  // Reopening a frame that is already in the room still needs a private
+  // scene object for the drawer/lid toggle. Never touch the saved bed.
+  const first = result.trials?.[0]
+  if (first?.unchanged && bedInfo(first.target)?.storage) {
+    first.piece = { ...first.target }
+    result.items = result.items.map((i) => (i === first.target ? first.piece : i))
+  }
   shoppingTrial = { ...result, originalRoom: state.room, originalOverhead: state.overhead, choices }
   changeRoom(result.room)
 }
@@ -1554,11 +1580,15 @@ function action(value, el) {
       return showProducts(id)
     case 'liftStorage': {
       const bed = shoppingTrial?.bed || shoppingTrial?.trials[0]?.piece
-      if (!view.has3d) return toast('需要 3D 视图才能查看床箱')
+      if (!view.has3d && !isDrawerBed(bed)) return toast('需要 3D 视图才能查看床箱')
       if (bedInfo(bed)?.storage) {
+        if (isDrawerBed(bed) && !bed.showStorage && !drawerCheck(bed, shoppingTrial.items).canOpen)
+          return toast('抽屉拉出空间不足')
         bed.showStorage = !bed.showStorage
-        state.overhead = false
-        state.mode = '3d'
+        if (!isDrawerBed(bed) || (view.has3d && state.mode !== '2d')) {
+          state.overhead = false
+          state.mode = '3d'
+        }
         view.updateScene()
         view.reset()
         ui()
@@ -1869,6 +1899,14 @@ function action(value, el) {
       })
       break
     }
+    case 'swapDrawers':
+      if (isDrawerBed(i) && !i.hidden) {
+        commit(() => {
+          i.detail = drawerDetail(i, -drawerSign(i))
+        })
+        toast(drawerNotice(drawerCheck(i, state.items)))
+      }
+      break
     case 'rotate':
       if (i) {
         const r = (i.r + 90) % 360
@@ -2367,6 +2405,14 @@ function initialWalk() {
     const frame = params.get('frame') || 'current'
     const tab = 'mattress.' + state.room + '.' + frame
     // A direct storage preview always starts in View and never applies a choice.
+    if (frame === 'calista' && params.get('show') === 'drawers') {
+      shopTab = tab
+      const requested = params.get('pad')
+      const pad = ['magic6', 'spring8'].includes(requested) ? requested : 'plush'
+      tryProducts('pad.' + state.room + '.calista.' + pad, false)
+      if (shoppingTrial) action('liftStorage')
+      return
+    }
     if (frame === 'customlift' && params.get('show') === 'storage' && view.has3d) {
       shopTab = tab
       tryProducts('pad.' + state.room + '.customlift.cabana')

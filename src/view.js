@@ -3,6 +3,7 @@ import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
 import { previewItems, isAC } from './placement.js'
+import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
 import * as T from 'three'
 import { buildInterior, balconySlider } from './interior.js'
 import { group, block, plane, shade, mat, furniture, cyl } from './models.js'
@@ -534,8 +535,9 @@ export function createView(stage, get) {
     if (room === 'second' && get().items.some((i) => i.room === room && isAC(i) && !i.hidden)) az = -26
     const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
     if (lifted) {
-      az = lifted.r - 41
-      alt = 36
+      // Look past the wardrobe to see both drawer interiors and the chair.
+      az = lifted.r + (isDrawerBed(lifted) ? drawerSign(lifted) * 151 : -41)
+      alt = isDrawerBed(lifted) ? 61 : 36
     }
     if (get().shopping && room === 'yard') {
       az = 73
@@ -856,6 +858,17 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       }
       case 'bed': {
         const accent = { second: '#897969', third: '#726e6a' }[i.room] || '#44413f'
+        let drawers = ''
+        if (i.showStorage && isDrawerBed(i)) {
+          const { sign, depth, trays } = drawerCheck(i, s.items)
+          for (const { door, box, along } of trays) {
+            const x = (sign * (i.w + depth)) / 2
+            const edge = door ? '#b45518' : ink
+            drawers += rect(x, along, depth, box.d, door ? '#ffdcac' : '#f5f4f1', 1.6, edge)
+            drawers += rect(x, along, depth - 5, box.d - 5, 'none', 1.2, edge)
+            drawers += rect(x + sign * (depth / 2 - 4), along, 1.5, 14, edge, 0.5)
+          }
+        }
         let out =
           wood(195, 210, 3) +
           rect(0, 2, 187, 198, '#fffbf0', 5, line) +
@@ -867,13 +880,16 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
             side * 2,
             rect(0, 0, 83, 42, '#fffdf6', 8, line) + rect(0, 14, 71, 29, '#d8cbbb', 7, line),
           )
-        return draw(
-          195,
-          210,
-          out +
-            rect(0, -43, 67, 22, accent, 7, line) +
-            rect(0, 61, 190, 60, accent, 2) +
-            shape('M-94 78H94M-94 83H94', 'none', highlight),
+        return (
+          drawers +
+          draw(
+            195,
+            210,
+            out +
+              rect(0, -43, 67, 22, accent, 7, line) +
+              rect(0, 61, 190, 60, accent, 2) +
+              shape('M-94 78H94M-94 83H94', 'none', highlight),
+          )
         )
       }
       case 'desk': {

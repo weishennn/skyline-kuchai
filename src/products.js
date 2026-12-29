@@ -17,6 +17,7 @@ const retailers = new Set([
   'ychhome.com.my',
   'amazinghome.my',
   'fortytwo.my',
+  'furnituredirect.com.my',
   'harveynorman.com.my',
   'ezbeli.com.my',
   'themrenovation.my',
