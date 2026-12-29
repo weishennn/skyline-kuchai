@@ -1,5 +1,5 @@
 import { masterGap } from './placement.js'
-import { furnished, walls, rects, box, roomName } from './plan.js'
+import { studio, furnished, walls, rects, box, roomName } from './plan.js'
 import { moveWalker, roomAt, walkStart } from './walk.js'
 
 const $ = (q) => document.querySelector(q)
@@ -22,7 +22,7 @@ function mapMarkup(items) {
       .map((r) => rect(r, '#f9f7f2'))
       .join('') +
     items
-      .filter((i) => !i.hidden)
+      .filter((i) => !i.hidden && i.y < 180)
       .map((i) => rect(box(i), '#c3b4a0'))
       .join('') +
     walls
@@ -76,7 +76,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
     const [x, z] = point
     const home = furnished(state.layout)
     const angles = {
-      master: home || state.layout === 'aisle' ? 0 : 7,
+      master: studio(state.layout) ? 3.35 : home || state.layout === 'aisle' ? 0 : 7,
       second: home ? (state.layout === 'entry' ? 35 : 17) : 0,
       third: home ? 210 : 197,
       living: home ? 4 : 0,
@@ -92,11 +92,12 @@ export function createTour(state, view, { leave, toast, closePop }) {
     state.walk = {
       x,
       z,
+      studioLens: id === 'master',
       height: 160,
       yaw: yaw * radians,
       pitch:
         ({
-          master: -19,
+          master: studio(state.layout) ? -8.5 : -19,
           second: -25,
           third: -28,
           living: -17,

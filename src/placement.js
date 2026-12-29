@@ -65,7 +65,7 @@ export function masterGap(items, pose) {
 
 export function noRoom(i, items) {
   if (i.h + i.y > 270) return 'Too high for the 270 cm model ceiling.'
-  const { width, needed, shortfall } = masterFit(items)
+  const { width, needed, shortfall } = masterFit()
   if (
     i.form === 'desk' &&
     i.room === 'master' &&

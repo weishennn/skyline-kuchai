@@ -1771,3 +1771,95 @@ a.menu:hover {
   display: block;
   font-size: 10.5px;
 }
+
+/* The 3D camera opens parallel to the floor plan. */
+#angle {
+  height: 42px;
+  padding: 0 13px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#angle .lucide {
+  height: 16px;
+  width: 16px;
+}
+#workspace {
+  background: #f3f2ef radial-gradient(ellipse at 50% 43%, #fafaf8, #eeede9);
+}
+.studio-options {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 5px 0 10px;
+}
+.studio-options button {
+  border: 1px solid #e4e1dc;
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 550;
+  font-size: 12px;
+}
+.studio-options button:last-child {
+  flex: 1.55;
+  white-space: nowrap;
+}
+.studio-options button.on {
+  background: #373632;
+  color: white;
+  opacity: 1;
+}
+.studio-options button:not(.on):hover {
+  background: #f4eee9;
+}
+@media (max-width: 1050px) {
+  #angle {
+    padding: 0;
+    height: 42px;
+    width: 42px;
+  }
+  #angle span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #angle {
+    width: 36px;
+    height: 36px;
+  }
+  .studio-options {
+    padding: 2px 0 5px;
+  }
+  .studio-options button {
+    height: 28px;
+    font-size: 11px;
+  }
+}
+
+.walking.quiet #tourHud > :not(.walker-actions),
+.walking.quiet .walker-actions button:not([data-a='quiet']) {
+  display: none;
+}
+.walking.quiet [data-a='quiet']:not(:hover) {
+  opacity: 0.52;
+}
+.chair-gap {
+  padding: 1px 0 9px;
+  color: #74695d;
+  font-size: 12px;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .walker-actions {
+    gap: 6px;
+  }
+  .walker-actions button {
+    width: 36px;
+    height: 36px;
+  }
+  .chair-gap {
+    font-size: 11px;
+    padding-bottom: 5px;
+  }
+}

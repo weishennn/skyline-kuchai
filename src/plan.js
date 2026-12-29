@@ -153,12 +153,18 @@ export const doors = [
   [896, 953, -103, -103, 'kitchen'],
 ]
 export const catalog = {
+  magnus: ['MAGNUS Pro', 'Secretlab · Regular · Black', 150, 70, 74, 'desk', '#242427'],
   malm: ['MALM', 'Storage bed · Black-brown', 195, 210, 100, 'bed', '#382921'],
   pax: ['PAX / MEHAMN', 'Sliding wardrobe · Dark grey / Walnut', 200, 66, 236.4, 'wardrobe', '#705039'],
   desk: ['UTMANING', 'Electric gaming desk · Black', 160, 80, 74, 'desk', '#262629'],
   regular: ['TITAN Evo', 'Stealth · Regular', 70, 70, 132, 'chair', '#222224'],
   small: ['TITAN Evo', 'Stealth · Small', 70, 70, 128, 'chair', '#252527'],
   cabinet: ['LANESUND', 'Glass-door cabinet · Grey-brown', 121, 37, 152, 'cabinet', '#847361'],
+  showcase: ['Wall showcase', 'Smoked glass · Warm LED · Custom', 198, 26, 52, 'showcase', '#413833'],
+  collectors: ['Window shelf', 'Collectibles · Custom', 180, 18, 23, 'showcase', '#3b322a'],
+  pegboard: ['Gear board', 'Black steel · Wall mounted', 70, 15, 64, 'pegboard', '#292a2b'],
+  slimpax: ['Slim sliding unit', 'Custom · Folded clothes', 200, 40, 236.4, 'wardrobe', '#6e4d39'],
+  office: ['Desk chair', 'Walnut · Upholstered', 48, 51, 82, 'seat', '#797068'],
   single: ['Single bed', '90 × 200 mattress', 96, 205, 88, 'bed', '#ae8967'],
   queen: ['Queen bed', '150 × 200 mattress', 156, 205, 93, 'bed', '#775139'],
   table: ['Dining table', 'Oak · Four place settings', 160, 85, 75, 'table', '#a47653'],
@@ -207,9 +213,53 @@ export function gifts() {
   ]
 }
 // One centimetre system is shared by the editor, plan view and walker.
-// The two furnished layouts differ only in the middle bedroom.
-export const furnished = (layout) => layout === 'home' || layout === 'entry'
+// The studio scenes share the same furnished rooms beyond the master.
+export const studio = (mode) => ['twin', 'solo', 'roomy'].includes(mode)
+export const furnished = (layout) => layout === 'home' || layout === 'entry' || studio(layout)
+function studioLayout(mode) {
+  const solo = mode === 'solo',
+    roomy = mode === 'roomy'
+  const at = (key, x, z, r = 0, props = {}) => make(key, 'master', x + 10, z + 54, r, props)
+  const other = preset('home')
+    .filter((i) => i.room !== 'master' && i.key !== 'pax')
+    .map((i) => {
+      if (i.room === 'second' && i.key === 'small') return make('office', 'second', 398, 171, 180)
+      const finish = {
+        sofa: '#b6a794',
+        diningchair: '#9e8c77',
+        table: '#825a42',
+        tvunit: '#79523b',
+        queen: '#4b372c',
+        slim: '#76543d',
+        vanity: '#875f46',
+        stool: '#766d60',
+        base: '#876851',
+      }[i.key]
+      return finish ? { ...i, color: finish } : i
+    })
+  // The full-size frame leaves just 52 cm behind a 70 cm deep desk.
+  // A 70 cm wheelbase must be tucked, including 21.5 cm under the desk.
+  const station = (x, chair) => [at('magnus', x, 37), at(chair, x, roomy ? 81 : 85.5, 180)]
+  const store = { hidden: true, parked: true }
+  return [
+    ...(!solo ? station(79, 'regular') : []),
+    ...station(231, solo ? 'regular' : 'small'),
+    at('malm', 205, 221.5, 270, { color: '#292421', ...(roomy ? store : {}) }),
+    at('pax', 33, 344, 90, { color: '#684534', ...(roomy ? store : {}) }),
+    ...(roomy ? [at('queen', 206.5, 241, 270, { color: '#342924' }), at('slimpax', 20.5, 344, 90)] : []),
+    at('cabinet', 19.5, 182.5, 90, { color: '#776150' }),
+    ...(solo
+      ? [at('cabinet', 19.5, 60.5, 90, { color: '#776150' })]
+      : [at('pegboard', 7.5, 69, 90, { y: 114 })]),
+    at('pegboard', 302.5, 69, 270, { y: 114 }),
+    at('collectors', 166, 9, 0, { y: 242 }),
+    at('showcase', 13, 123, 90, { y: 207, w: 238 }),
+    at('showcase', 297, 103, 270, { y: 207 }),
+    ...other,
+  ]
+}
 export function preset(mode) {
+  if (studio(mode)) return studioLayout(mode)
   if (furnished(mode)) {
     const keep = preset('aisle').filter((i) => i.room !== 'second')
     const windowDesk = mode === 'home'
@@ -297,9 +347,9 @@ export function preset(mode) {
 export function masterFit(items = []) {
   const [left, , right] = rooms.master[2][0]
   const width = right - left
-  const fullWidth = catalog.desk[2]
-  const desks = items.filter((i) => i.key === 'desk' && i.w === fullWidth)
-  const needed = (desks[0]?.w ?? fullWidth) + (desks[1]?.w ?? fullWidth)
+  const fullWidth =
+    catalog[items.some((i) => i.key === 'magnus' && i.room === 'master' && !i.hidden) ? 'magnus' : 'desk'][2]
+  const needed = 2 * fullWidth
   return { width, needed, shortfall: Math.max(0, needed - width) }
 }
 export const round = (n) => Math.round(n * 10) / 10

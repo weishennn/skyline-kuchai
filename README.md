@@ -4,19 +4,33 @@
 
 A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The site runs from a single self-contained `index.html`. Open that file for an offline copy. Layouts autosave in the current browser on the current site. Download a JSON layout before resetting the browser or moving to another device.
 
-## Furnished home
+## Master bedroom and whole-home finishes
 
-[See the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. The furnished planner saves separately from the earlier version. If you had a design in this browser, use **Save layout → Open earlier design** to access it. Choose **Open current design** from the same menu to come back.
+[Edit the master](https://weishennn.github.io/skyline-kuchai/?room=master) or [see the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all). The editor opens straight overhead with equal scale on both axes. Use **Angle** to orbit or **Walk** to view the room from the doorway. The eye button hides the walking controls and the camera saves a PNG. Wall cases and pegboards cut away in overhead views so you can select the pieces below them. Use the furniture list to select the wall pieces.
+
+| Walk preview | Master bedroom | Clearance in the starting layout |
+| --- | --- | --- |
+| [Twin studio](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=twin&clean=1) | Two 150 × 70 cm MAGNUS Pro desks, Regular and Small TITAN chairs, MALM, PAX and one LANESUND | The 34 cm aisle blocks the 44 cm walker. A 21.5 cm chair tuck leaves 3.5 cm behind each base. |
+| [Solo studio](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=solo&clean=1) | One MAGNUS Pro with a Regular chair and two LANESUND cabinets | The same tight aisle and chair clearance remain. |
+| [Twin · Queen](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=roomy&clean=1) | Both stations, a 156 × 205 cm queen frame and a custom 40 cm deep sliding wardrobe. MALM and PAX are in Storage. | The foot gap is 63.5 cm. Both chairs tuck 26 cm under the desks, leaving 47 cm to walk behind them. With the chairs in use this passage can close. |
+
+Two [MAGNUS Pro Regular desks](https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf) need at least 300 cm along the window. The model leaves 4 cm at each end and 2 cm between them. The furnished scan suggests only 287 cm of lined width. Check the actual finished wall before ordering. The overhead cases, window shelf, pegboards, accessories and lighting are illustrative. Verify mounting and clearance on site.
+
+All three studios keep the other rooms furnished. Bedroom 2 uses a 48 × 51 cm desk chair. The studio has its own autosave. Walk previews restore the editor on exit. To open a previously saved furnished design, use the Save layout menu.
+
+## Earlier furnished home
+
+[See the earlier apartment](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. The furnished planner saves separately from the earlier version. If you had a design in this browser, use **Save layout → Open earlier design** to access it. Choose **Open studio design** from the same menu to return to the latest version.
 
 | Room | Starting furniture | Space to check |
 | --- | --- | --- |
-| [Master bedroom](https://weishennn.github.io/skyline-kuchai/?room=master) | MALM, one 160 × 80 cm UTMANING desk, TITAN Regular and two LANESUND cabinets | The aisle is 62 cm with cabinet doors closed. PAX stays full size in Storage. |
-| [Bedroom 2](https://weishennn.github.io/skyline-kuchai/?room=second) | 156 × 205 cm queen frame, 160 × 80 cm UTMANING desk, TITAN Small and 60 × 40 cm sliding cupboard | 60 cm side aisle, 31 cm foot gap and 28 cm of chair travel before reaching the cupboard |
-| [Bedroom 3](https://weishennn.github.io/skyline-kuchai/?room=third) | 156 × 205 cm queen frame, 80 × 40 cm sliding cupboard, 80 × 40 cm table and 32 cm stool | 60 cm side aisle, 49 cm at the foot. Tuck the stool under the table to pass. A 256 cm finished width reduces the aisle to 56 cm. |
-| [Living room](https://weishennn.github.io/skyline-kuchai/?room=living) | 215 × 90 cm sofa, 180 × 38 cm cabinet and 55-inch TV | 168 cm between sofa and cabinet in the model |
-| [Dining area](https://weishennn.github.io/skyline-kuchai/?room=dining) | 160 × 85 cm table with four chairs | 77.5 cm on the right with chairs in their starting positions, or 66.5 cm at 293 cm room width |
+| [Master bedroom](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=master) | MALM, one 160 × 80 cm UTMANING desk, TITAN Regular and two LANESUND cabinets | The aisle is 62 cm with cabinet doors closed. PAX stays full size in Storage. |
+| [Bedroom 2](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=second) | 156 × 205 cm queen frame, 160 × 80 cm UTMANING desk, TITAN Small and 60 × 40 cm sliding cupboard | 60 cm side aisle, 31 cm foot gap and 28 cm of chair travel before reaching the cupboard |
+| [Bedroom 3](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=third) | 156 × 205 cm queen frame, 80 × 40 cm sliding cupboard, 80 × 40 cm table and 32 cm stool | 60 cm side aisle, 49 cm at the foot. Tuck the stool under the table to pass. A 256 cm finished width reduces the aisle to 56 cm. |
+| [Living room](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=living) | 215 × 90 cm sofa, 180 × 38 cm cabinet and 55-inch TV | 168 cm between sofa and cabinet in the model |
+| [Dining area](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=dining) | 160 × 85 cm table with four chairs | 77.5 cm on the right with chairs in their starting positions, or 66.5 cm at 293 cm room width |
 
-Both queen frames assume a 150 × 200 cm mattress. The slim cupboards suit folded clothes. These are editable planning sizes. Use the seller’s outside measurements for a specific model. Decorative objects, rugs, wall art and desk accessories can be switched off together in **View settings**.
+The sample queen frames assume a 150 × 200 cm mattress. The slim cupboards suit folded clothes. These are editable planning sizes. Use the seller’s outside measurements for a specific model. Decorative objects, rugs, wall art and desk accessories can be switched off together in **View settings**.
 
 ## Other layouts
 

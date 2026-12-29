@@ -34,7 +34,7 @@ function painted(key, w, h, paint, weave = false) {
 }
 
 function flatweave(c, w, h) {
-  c.fillStyle = '#d3c2a8'
+  c.fillStyle = '#bbafa0'
   c.fillRect(0, 0, w, h)
   c.lineJoin = 'round'
   // Staggered, softly contrasting diamond motifs on a natural flax ground.
@@ -52,10 +52,10 @@ function flatweave(c, w, h) {
       c.lineTo(x + 137, y)
       c.lineTo(x, y + 138)
       c.closePath()
-      c.strokeStyle = '#e8d9c2'
+      c.strokeStyle = '#d7caba'
       c.lineWidth = 11
       c.stroke()
-      c.strokeStyle = '#bfa889'
+      c.strokeStyle = '#ae9981'
       c.lineWidth = 2
       c.stroke()
       c.beginPath()
@@ -73,7 +73,7 @@ function flatweave(c, w, h) {
   for (const [offset, color, lineWidth] of [
     [4, '#a38a6d', 5],
     [13, '#e7d8bc', 10],
-    [24, '#ae906d', 3],
+    [24, '#8d7865', 3],
     [32, '#f4e5cd', 5],
   ]) {
     c.strokeStyle = color
@@ -97,7 +97,7 @@ function landscape(c, w, h, variant) {
   c.rect(0, 0, 1, 1)
   c.clip()
   const palettes = [
-    ['#eadbc4', '#ce7748', '#d1a376', '#977b66', '#626d58', '#364d46'],
+    ['#eadbc4', '#976145', '#d1a376', '#977b66', '#626d58', '#364d46'],
     ['#dfd5c1', '#efdeb6', '#b2ab92', '#718172', '#435f5c', '#324647'],
     ['#eadacb', '#bd7047', '#d6aa8b', '#b57b60', '#8e684d', '#664f44'],
   ]
@@ -272,7 +272,8 @@ export function styleRoom(model, items, room, walls3) {
     plane(model, painted('wool', 704, 980, flatweave, true), 759, 0.18, 246, 176, 245)
   }
   for (const item of items) {
-    if (item.form === 'sofa' || item.form === 'bed') hang(model, items, walls3, item)
+    if (item.form === 'sofa' || (item.form === 'bed' && item.room !== 'master'))
+      hang(model, items, walls3, item)
     // A small accent on a clear desk stays with its parent during drag.
     if (item.form !== 'vanity' || item.w < 58 || item.d < 32) continue
     const tabletop = model.children.find((p) => p.userData.item?.id === item.id)

@@ -1,9 +1,12 @@
+import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
 import * as T from 'three'
 import { buildInterior, balconySlider } from './interior.js'
-import { group, block, plane, shade, mat, windowScene, floor, furniture, cyl } from './models.js'
+import { group, block, plane, shade, mat, furniture, cyl } from './models.js'
+import { floor, windowScene } from './finishes.js'
 import {
   rooms,
+  studio,
   roomIds,
   walls,
   bounds,
@@ -16,6 +19,7 @@ import {
   make,
   round,
 } from './plan.js'
+const mounted = (i) => i.y >= 90 && ['showcase', 'pegboard'].includes(i.form)
 const rad = Math.PI / 180
 const pos = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]
 const wallWhite = '#f8f4eb'
@@ -66,17 +70,37 @@ function wall(root, w, room) {
   p.userData.cut = { high, low, v, inward, ids, k, segment: w }
   return p
 }
+// In a cutaway, a low leaf shows which way each door opens. These
+// indicators sit entirely in the same quarter circles as the plan symbols.
+function buildDoorLeaves(shell, room) {
+  for (const [x, z, dx, dz, id] of doors) {
+    if (room !== 'all' && id !== room) continue
+    const vertical = walls.find((w) => w.x === x && w.v && w.ids.includes(id) && w.k === 'door')
+    const theta = (vertical ? 34 : 56) * rad
+    const ux = Math.sign(dx) * Math.cos(theta),
+      uz = Math.sign(dz) * Math.sin(theta)
+    const length = Math.abs(dx) - 5
+    const leaf = group(shell, x, 0, z)
+    leaf.rotation.y = -Math.atan2(uz, ux)
+    block(leaf, '#eae5de', length / 2, 13, 0, length, 26, 3.6, 0.4)
+    block(leaf, '#fffdf7', length / 2, 26.3, 0, length, 0.8, 3.7, 0.25)
+    for (const sign of [-1, 1]) {
+      block(leaf, '#806c55', length - 6, 21, 3.1 * sign, 1.6, 1.6, 3)
+      block(leaf, '#ad946f', length - 10, 21, 4.9 * sign, 9, 1.4, 1.4, 0.5)
+    }
+  }
+}
 function lights(scene) {
-  const hemi = new T.HemisphereLight(0xf6f9ff, 0xffe6d2, 1.49)
-  const sun = new T.DirectionalLight(0xffe6c3, 2.14)
-  const fill = new T.DirectionalLight(0xfff8f1, 1.07)
+  const hemi = new T.HemisphereLight(0xf7faff, 0xf0decc, 1.34)
+  const sun = new T.DirectionalLight(0xfff2e0, 1.77)
+  const fill = new T.DirectionalLight(0xfffbf6, 0.84)
   fill.position.set(-300, 500, 350)
   scene.add(hemi, sun, sun.target, fill)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.normalBias = 0.58
   sun.shadow.bias = -0.0002
-  sun.shadow.radius = 4
+  sun.shadow.radius = 6
   return sun
 }
 const cache = new Map()
@@ -92,6 +116,7 @@ export function createView(stage, get) {
   } catch {
     get().mode = '2d'
   }
+  const renderLit = createDaylight(renderer)
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-400, 400, 400, -400, 1, 10000),
     sun = lights(scene)
@@ -119,6 +144,7 @@ export function createView(stage, get) {
     const walking = get().mode === 'walk'
     const room = walking ? 'all' : get().room
     const styled = get().decor && get().layout !== 'shell'
+    scene.children.find((o) => o.isHemisphereLight).intensity = walking ? 1.51 : 1.31
     scene.background = walking ? daylight : null
     if (renderer) {
       renderer.shadowMap.autoUpdate = !walking
@@ -160,12 +186,25 @@ export function createView(stage, get) {
       }
     }
     buildInterior(shell, { walking, styled, room })
+    if (!walking) {
+      buildDoorLeaves(shell, room)
+      if (room === 'master') {
+        for (const [x, z, w, d] of [
+          [-10, 499, 20, 18],
+          [210, 499, 16, 18],
+          [328, 36, 10, 18],
+        ]) {
+          block(shell, wallWhite, x + w / 2, 5, z + d / 2, w, 42, d)
+          block(shell, mat('#555451', '', true), x + w / 2, 26.6, z + d / 2, w, 1.2, d)
+        }
+      }
+    }
     if (walking) {
       for (const p of walls3) {
         p.userData.cut.high.visible = true
         p.userData.cut.low.visible = false
       }
-      sun.position.set(110, 710, -490)
+      sun.position.set(204, 650, -730)
       sun.target.position.set(460, 0, 480)
       Object.assign(sun.shadow.camera, { left: -820, right: 820, bottom: -820, top: 820, near: 5, far: 2550 })
       sun.shadow.camera.updateProjectionMatrix()
@@ -182,6 +221,13 @@ export function createView(stage, get) {
       .map((i) => (s.trial?.item.id === i.id ? s.trial.item : i))
       .filter((i) => !i.hidden && (room === 'all' || room === i.room))
     items = shown.map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
+    if (s.mode === 'walk' && s.decor) {
+      for (const g of items.filter((g) => g.userData.item.key === 'showcase').slice(0, 2)) {
+        const glow = new T.PointLight(0xffc584, 1150, 125, 2)
+        glow.position.set(0, 26, 14)
+        g.add(glow)
+      }
+    }
     if (s.decor && s.layout !== 'shell') styleRoom(model, shown, room, walls3)
     draw()
   }
@@ -224,6 +270,12 @@ export function createView(stage, get) {
         aspect < 1
           ? Math.min(95, 68 + (1 - aspect) * 50)
           : Math.max(56, Math.min(73, (2 * Math.atan(1.08 / aspect)) / rad))
+      if (studio(s.layout) && s.walk.studioLens) {
+        eye.fov =
+          aspect < 1
+            ? Math.min(92, (2 * Math.atan(0.77 / aspect)) / rad)
+            : Math.max(54, Math.min(67, (2 * Math.atan(0.96 / aspect)) / rad))
+      }
       eye.position.set(x, height, z)
       eye.rotation.set(pitch, -yaw, 0, 'YXZ')
       eye.updateProjectionMatrix()
@@ -231,7 +283,7 @@ export function createView(stage, get) {
       const ratio = renderer.getPixelRatio()
       if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
         renderer.setSize(W, H, false)
-      renderer.render(scene, eye)
+      renderLit(scene, eye)
       return
     }
     const has3d = !!renderer
@@ -263,22 +315,30 @@ export function createView(stage, get) {
       let tall = all ? 195 : 270
       const spanX = (w + 36) * Math.abs(ca) + (d + 36) * Math.abs(sa)
       const spanY = ((w + 36) * Math.abs(sa) + (d + 36) * Math.abs(ca)) * se + (tall + 16) * ce
-      const margin = W < 580 ? 26 : 60
+      const flat = s.overhead
+      const margin = flat ? (all ? 28 : W < 580 ? 64 : 100) : W < 580 ? 26 : 60
       scale = Math.min((W - margin) / spanX, (H - (H < 520 ? 72 : 106)) / spanY) * zoom
+      if (flat)
+        scale =
+          Math.min((W - margin) / spanX, (H - (H < 460 ? 92 : W < 580 ? 164 : all ? 127 : 174)) / spanY) *
+          zoom
       scale = Math.max(0.02, scale)
       const hw = W / scale / 2,
         hh = H / scale / 2
       camera.left = -hw - panX / scale
       camera.right = hw - panX / scale
-      camera.top = hh + panY / scale
-      camera.bottom = -hh + panY / scale
+      const shift = flat ? (W < 580 ? 21 : 9) : 0
+      camera.top = hh + (panY + shift) / scale
+      camera.bottom = -hh + (panY + shift) / scale
       const target = new T.Vector3(x, all ? 94 : 119, z)
       camera.position.copy(target).addScaledVector(dir, 2600)
+      // A true orthographic top view shares both axes with the plan.
+      camera.up.set(0, flat ? 0 : 1, flat ? -1 : 0)
       camera.lookAt(target)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
       const extent = Math.max(w, d)
-      sun.position.set(x - 230, 850, z - 540)
+      sun.position.set(x - 180, 940, z - 390)
       sun.target.position.set(x, 0, z)
       const dim = extent * 0.77 + 185
       Object.assign(sun.shadow.camera, { left: -dim, right: dim, bottom: -dim, top: dim, near: 5, far: 2600 })
@@ -294,6 +354,14 @@ export function createView(stage, get) {
         if (all && s.wall === 'auto' && !full) low.scale.y = 2
         else low.scale.y = 1
       }
+      for (const g of items) {
+        const i = g.userData.item
+        if (!mounted(i) || i.id === s.trial?.item.id) continue
+        // Cut away wall-mounted furniture with its supporting wall.
+        const face = i.r === 90 ? sa : i.r === 270 ? -sa : i.r === 0 ? ca : -ca
+        g.visible =
+          i.id === s.selected || s.wall === 'high' || (s.wall === 'auto' && alt < 77 && face > 0.05 && !all)
+      }
       selection(!s.trial && s.items.find((i) => i.id === s.selected))
       if (
         canvas.clientWidth !== W ||
@@ -302,7 +370,7 @@ export function createView(stage, get) {
         canvas.height !== Math.floor(H * renderer.getPixelRatio())
       )
         renderer.setSize(W, H, false)
-      renderer.render(scene, camera)
+      renderLit(scene, camera)
     }
     s.annotationAngle = az
     s.annotationAltitude = alt
@@ -323,6 +391,7 @@ export function createView(stage, get) {
     if (get().mode === '2d') {
       const [u, v] = point(x, y)
       return [...items].reverse().find((g) => {
+        if (mounted(g.userData.item) && g.userData.item.id !== get().selected) return false
         const [a, b, c, d] = box(g.userData.item)
         return u >= a && v >= b && u <= c && v <= d
       })?.userData.item.id
@@ -332,7 +401,7 @@ export function createView(stage, get) {
       if (hit.object.material.transparent) continue
       let p = hit.object
       while (p && !p.userData.item) p = p.parent
-      if (p) return p.userData.item.id
+      if (p?.visible) return p.userData.item.id
     }
   }
   function thumb(key) {
@@ -374,7 +443,11 @@ export function createView(stage, get) {
     panX = panY = 0
     const room = get().room
     az = { kitchen: 149, foyer: 149, third: 204, second: 20, all: 12, living: 33, dining: 30 }[room] ?? 29
-    alt = { all: 66, living: 41, dining: 49, third: 56, second: 55 }[room] ?? 42
+    alt = { all: 66, living: 41, dining: 49, third: 56, second: 55, master: 49 }[room] ?? 42
+    if (get().overhead) {
+      az = 0
+      alt = 90
+    }
     draw()
   }
   return {
@@ -400,6 +473,7 @@ export function createView(stage, get) {
       draw()
     },
     rotate(dx, dy) {
+      get().overhead = false
       az -= dx * 0.38
       alt = Math.max(12, Math.min(89.8, alt + dy * 0.28))
       draw()
@@ -461,8 +535,8 @@ function drawPlan(svg, s, k, w, h, x, z) {
     <pattern id="grain" width="30" height="12" patternUnits="userSpaceOnUse">
       <path d="M0 2Q10 3 16 2T30 2M0 7H30M8 10H27" stroke="#fff6d9" stroke-opacity=".19" stroke-width=".87" fill="none"/>
     </pattern>
-    <pattern id="plank" width="240" height="60" patternUnits="userSpaceOnUse">
-      <rect width="240" height="60" fill="#efdfc9"/>
+    <pattern id="plank" patternTransform="rotate(90)" width="240" height="60" patternUnits="userSpaceOnUse">
+      <rect width="240" height="60" fill="#e2c9ad"/>
       <path d="M0 0H240M0 15H240M0 30H240M0 45H240M27 0V15M142 0V15M83 15V30M198 15V30M10 30V45M113 30V45M66 45V60M172 45V60" fill="none" stroke="#815d37" stroke-opacity=".15" stroke-width=".6"/>
     </pattern>
     <pattern id="porcelain" width="60" height="60" patternUnits="userSpaceOnUse">
@@ -523,7 +597,10 @@ function drawPlan(svg, s, k, w, h, x, z) {
     }
   // Coordinates of each symbol are local centimetres at its native size. A single
   // scale converts the drawing to the edited footprint, including rotated items.
-  const visible = s.items.filter((i) => !i.hidden && ids.includes(i.room))
+  const visible = s.items.filter(
+    (i) =>
+      !i.hidden && ids.includes(i.room) && (!mounted(i) || s.selected === i.id || s.trial?.item.id === i.id),
+  )
   const ink = '#594e42',
     line = '#56453389',
     highlight = '#fff8e6a6'
@@ -560,12 +637,12 @@ function drawPlan(svg, s, k, w, h, x, z) {
         for (const a of [-98, 98]) out += rect(a, 0, 17, 88, '#ffffff33', 5, line)
         if (s.decor) {
           out +=
-            shape('M33 -7Q53 -13 73 -5L76 43H35Z', '#c69a76') + shape('M36 33H75M36 38H75', 'none', highlight)
+            shape('M33 -7Q53 -13 73 -5L76 43H35Z', '#807165') + shape('M36 33H75M36 38H75', 'none', highlight)
           for (const [a, b, angle, col] of [
-            [-68, -4, 12, '#81917b'],
-            [-48, 9, -8, '#b76e50'],
+            [-68, -4, 12, '#504b47'],
+            [-48, 9, -8, '#8b644a'],
             [68, -4, -12, '#efe1c8'],
-            [48, 9, 8, '#7a8974'],
+            [48, 9, 8, '#454443'],
           ])
             out += turn(a, b, angle, rect(0, 0, 36, 23, col, 6, line))
         }
@@ -650,6 +727,13 @@ function drawPlan(svg, s, k, w, h, x, z) {
                 rect(49, 30, 99, 5, '#382f26') +
                 rect(0, -3, 2, 54, line),
             )
+      case 'showcase':
+      case 'pegboard':
+        return draw(
+          i.w,
+          i.d,
+          rect(0, 0, i.w, i.d, c, 2, ink) + rect(0, 0, i.w - 4, i.d - 5, '#8c8175', 1, ink),
+        )
       case 'cabinet': {
         let out = wood(121, 37)
         for (const a of [-39, 0, 39])
@@ -657,7 +741,7 @@ function drawPlan(svg, s, k, w, h, x, z) {
         return draw(121, 37, out)
       }
       case 'bed': {
-        const accent = { second: '#8a9e9e', third: '#bb8068' }[i.room] || '#7c8974'
+        const accent = { second: '#897969', third: '#726e6a' }[i.room] || '#44413f'
         let out =
           wood(195, 210, 3) +
           rect(0, 2, 187, 198, '#fffbf0', 5, line) +
@@ -679,6 +763,20 @@ function drawPlan(svg, s, k, w, h, x, z) {
         )
       }
       case 'desk': {
+        if (i.key === 'magnus') {
+          let out = rect(0, 0, 150, 70, c, 1, ink) + rect(0, -29, 149, 10, '#373535')
+          if (s.decor) {
+            out +=
+              rect(0, 13, 82, 31, '#17181a', 1) +
+              rect(-6, 14, 42, 14, '#454446', 1) +
+              oval(26, 14, 4, 6, '#383839')
+            for (const side of [-1, 1])
+              out +=
+                turn(side * 25, -16, side * 10, rect(0, 0, 50, 4, '#09090b', 0.7, highlight)) +
+                rect(side * 62, -12, 10, 13, '#161617', 1, line)
+          }
+          return draw(150, 70, out)
+        }
         let out = rect(0, 0, 160, 80, c, 3, ink)
         if (s.decor) {
           const offset = i.room === 'second' ? -20 : 0

@@ -1,3 +1,6 @@
+import { premiumFitting } from './fittings.js'
+import { dressedBed } from './linens.js'
+import { studioFurniture } from './studio.js'
 import * as T from 'three'
 import { potPlant } from './styling.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -299,104 +302,9 @@ export function shade(p, x, y, z, w, d, alpha = 0.55) {
   m.renderOrder = 1
   return m
 }
-export function floor(p, type, x, z, w, d) {
-  const g = new T.PlaneGeometry(w, d),
-    uv = g.attributes.uv
-  const scale = type === 'tile' ? 240 : type === 'stone' ? 240 : 240
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, (x + w * (uv.getX(i) - 0.5)) / scale, (-z + d * (uv.getY(i) - 0.5)) / scale)
-  const m = mesh(p, g, mat(type === 'deck' ? '#c7b49e' : '#ffffff', type), x, 0, z)
-  m.castShadow = false
-  m.rotation.x = -Math.PI / 2
-}
-export function windowScene(p, w, h, y, t, slider) {
-  const n = slider ? 4 : w > 200 ? 3 : 2
-  const frame = '#494940'
-  block(p, '#eeeae2', 0, y, 0, w, 4, t + 5)
-  for (let j = 0; j <= n; j++) block(p, frame, (j / n - 0.5) * w, y + h / 2, 0, 3, h, 5)
-  for (let a of [1, h - 1]) block(p, frame, 0, y + a, 0, w, 3, 5)
-  if (!slider && h > 120) block(p, frame, 0, y + 43, 0, w, 2, 4)
-  const sky = plane(p, mat('#ffffff', 'sky', true), 0, y + h / 2, -t / 2 + 0.1, w, h)
-  sky.rotation.x = 0
-  sky.receiveShadow = false
-  for (let j = 0; j < n; j++) block(p, '#888982', w * ((j + 0.92) / n - 0.5), y + h / 2, 3, 1.4, 10, 2, 0.45)
-}
-// Rounded, subtly uneven cloth surfaces keep the footprint accurate.
-function linen(p, color, x, y, z, w, h, d, r, amount = 1) {
-  const k = 'cloth' + [w, h, d, r, amount]
-  const geo = cached(k, () => {
-    const g = new RoundedBoxGeometry(w, h, d, 9, r),
-      v = g.attributes.position
-    for (let j = 0; j < v.count; j++) {
-      const a = v.getX(j),
-        b = v.getY(j),
-        c = v.getZ(j),
-        f = Math.min(1, Math.max(0, b / h + 0.5))
-      const ridge =
-        Math.sin(a * 0.26 + c * 0.06) * 0.55 +
-        Math.sin(c * 0.28 + a * 0.07) * 0.32 +
-        Math.sin(c * 0.12 + a * 0.13) * 0.64
-      v.setY(j, b + amount * f * (ridge + Math.cos((a / w) * 3) * Math.cos((c / d) * 3) * h * 0.16))
-    }
-    g.computeVertexNormals()
-    return g
-  })
-  return mesh(p, geo, mat(color, 'fabric'), x, y, z)
-}
 const ink = '#222226',
   steel = '#9ba1a0',
   white = '#faf8f1'
-function cover(p, throwBlanket, accent) {
-  const geo = cached('cover' + throwBlanket, () => {
-    const g = new T.PlaneGeometry(1, 1, 86, 76),
-      vs = g.attributes.position
-    for (let n = 0; n < vs.count; n++) {
-      const u = vs.getX(n) * 2,
-        v = -vs.getY(n) * 2
-      const a = 1 - Math.abs(u),
-        b = 1 - Math.abs(v)
-      const ripple =
-        0.38 * Math.sin(u * 17 + v * 4) + 0.31 * Math.sin(v * 16 + u * 6) + 0.26 * Math.sin(u * 35 - v * 3)
-      const tuck = Math.max(0, 1 - a * 4) * Math.pow(Math.max(0, Math.sin(21 * v + u * 4)), 6)
-      const hem = 1 - Math.min(1, Math.max(0, a * 19)),
-        hang = 1 - Math.min(1, Math.max(0, b * 23))
-      let x = u * 95,
-        y = 63 + ripple * 1.4 + 1.65 * Math.cos(u * 3) * Math.cos(v * 2) - tuck * 2.7 - hem * hem * 8,
-        z = v * 78 + 25
-      if (throwBlanket) {
-        z = 61 + 30 * v + 2 * Math.sin(4 * u) + Math.sin(10 * u) * 0.65
-        x = u * 96.5
-        y = 67 + ripple * 1.5 + Math.sin(v * 12 + u) * 0.65 - hem * hem * 23 - hang - 0.8 * tuck
-      } else y -= hang * hang * 5
-      vs.setXYZ(n, x, y, z)
-    }
-    g.computeVertexNormals()
-    return g
-  })
-  const m = throwBlanket ? mat(accent, 'throw') : mat('#eee8db', 'fabric')
-  mesh(p, geo, m, 0, 0, 0)
-}
-function bed(p, c, room) {
-  const accent = { second: '#8a9e9e', third: '#bb8068' }[room] || '#7c8974'
-  const wood = mat(c, 'wood')
-  block(p, wood, 0, 20, 1, 195, 36, 208, 1)
-  block(p, ink, 0, 2, 0, 187, 4, 198)
-  block(p, wood, 0, 50, -102, 195, 100, 6, 1)
-  block(p, mat('#f2e9da', 'fabric'), 0, 45, 1, 180, 23, 200, 6)
-  linen(p, '#e7e0d3', 0, 55, 24, 189, 13, 158, 6, 0.6)
-  cover(p, false)
-  linen(p, '#f7f2e8', 0, 65.5, -39, 189, 8, 34, 4, 1.5)
-  for (const s of [-1, 1]) {
-    let a = linen(p, '#f4eee4', s * 45, 72, -80, 83, 27, 44, 13)
-    a.rotation.x = 0.67
-    a.rotation.y = s * 0.04
-    a = linen(p, '#c4b8a3', s * 42, 74, -59, 71, 21, 39, 10)
-    a.rotation.x = 0.6
-    a.rotation.y = s * 0.04
-  }
-  linen(p, accent, 0, 78, -43, 67, 15, 25, 7).rotation.x = 0.37
-  cover(p, true, accent)
-}
 function wardrobe(p, c, slim) {
   if (slim) {
     // Two overlapping sliding panels keep the narrow bedside aisle clear.
@@ -454,93 +362,6 @@ function workstation(p, c, decor, item) {
     block(g, ink, s * 46, 8, -20, 10, 16, 10, 1.5)
     cyl(g, '#464548', s * 46, 7, -14.9, 3.6, 1).rotation.x = Math.PI / 2
   }
-}
-function titan(p, c, small) {
-  const trim = '#454448',
-    red = '#b45740'
-  cyl(p, ink, 0, 23, 0, 4, 36)
-  for (let j = 0; j < 5; j++) {
-    const g = group(p)
-    g.rotation.y = j * Math.PI * 0.4
-    block(g, ink, 0, 11, 16, 5, 4, 31, 1.5).rotation.x = 0.13
-    cyl(g, '#191919', 0, 4, 30, 4, 5).rotation.z = Math.PI / 2
-  }
-  block(p, c, 0, 45, 1, small ? 53 : 56, 11, 49, 5)
-  const back = group(p, 0, 48, -21)
-  back.rotation.x = -0.085
-  block(back, c, 0, 41, 0, 41, 84, 12, 6)
-  block(back, '#313135', 0, 63, -6, 33, 29, 2, 1)
-  for (const sign of [-1, 1]) {
-    block(back, '#865044', sign * 3, 68, -7.3, 1.1, 10, 1).rotation.z = -sign * 0.53
-    block(back, '#524b48', sign * 16, 42, -6.3, 0.85, 53, 0.7).rotation.z = -sign * 0.055
-  }
-  for (let s of [-1, 1]) {
-    block(back, c, s * 20, 38, 4, 10, 62, 13, 4.8).rotation.z = -s * 0.12
-    block(back, trim, s * 16, 44, 10, 0.65, 46, 0.6).rotation.z = -s * 0.1
-    block(p, c, s * 24, 50, 1, 7, 9, 46, 3)
-    block(p, ink, s * 29, 53, 1, 4, 20, 6, 1.5)
-    block(p, trim, s * 29, 64, 3, 10, 4, 27, 1.8)
-  }
-  block(back, '#303033', 0, 67, 9, 34, 16, 11, 5)
-  for (let s of [-1, 1]) block(back, red, 2 * s, 69, 14.7, 0.95, 7, 1).rotation.z = s * 0.55
-}
-function cabinet(p, c, decor) {
-  const wood = mat(c, 'wood')
-  block(p, wood, 0, 75, -17, 120, 147, 2)
-  block(p, '#574434', 0, 3.5, 0, 114, 7, 32, 0.6)
-  for (let j = 0; j < 5; j++) block(p, wood, 0, 8 + j * 35, 0, 121, 3, 37)
-  for (let s of [-1, 0, 1]) block(p, wood, s * 58, 76, 0, 3, 147, 36)
-  block(p, wood, 0, 150, 0, 121, 4, 37)
-  for (let j = 0; j < 3; j++) {
-    const a = group(p, (j - 1) * 39, 0, 15)
-    block(a, mat('#6b827f', '', false, 0.24), 0, 77, 0, 35, 132, 1)
-    for (let s of [-1, 1]) block(a, wood, s * 17, 77, 0, 4, 137, 3)
-    for (let t of [10, 143]) block(a, wood, 0, t, 0, 38, 5, 3)
-    cyl(a, '#a48960', 13, 77, 2, 1.3, 3).rotation.x = Math.PI / 2
-  }
-  if (!decor) return
-  const spines = ['#636e5f', '#b29776', '#cbb99b', '#aa735b', '#f3e5c8', '#646668']
-  for (const [i, color] of spines.entries()) {
-    const h = 21 + ((i * 7) % 10),
-      x = -51 + i * 4.2
-    block(p, color, x, 44.5 + h / 2, 0, 4, h, 19, 0.25)
-    block(p, '#e2ca92', x, 48.5, 9.6, 3, 0.5, 0.25)
-  }
-  for (let i = 0; i < 3; i++) block(p, spines[4 - i], -20, 81.5 + i * 4, 2, 24 - i * 0.5, 3.9, 21, 0.2)
-  pottery(p, '#c9b190', 36, 114.5, 0, [
-    [0, 0],
-    [6, 0],
-    [10, 9],
-    [9, 14],
-    [4, 19],
-    [4, 23],
-    [3.5, 23],
-    [3.5, 16],
-    [0, 14],
-  ])
-  pottery(p, '#67816c', 20, 114.5, 4, [
-    [0, 0],
-    [4, 0],
-    [6, 6],
-    [4, 10],
-    [2, 11],
-    [2, 15],
-    [1.5, 15],
-    [0, 12],
-  ])
-}
-function tap(g, z) {
-  cyl(g, steel, 0, 12, z, 1.8, 24)
-  const m = mesh(
-    g,
-    cached('tap', () => new T.TorusGeometry(8, 1.4, 8, 18, Math.PI)),
-    steel,
-    0,
-    24,
-    z + 8,
-  )
-  m.rotation.y = Math.PI / 2
-  cyl(g, steel, 0, 22, z + 16, 1.5, 5)
 }
 // Puffed rectangular pads. Project a subdivided box onto a smooth
 // superellipsoid so the loft stays within the measured dimensions.
@@ -615,7 +436,7 @@ function drape(p) {
     g.computeVertexNormals()
     return g
   })
-  const clothMaterial = mat('#c69a76', 'throw')
+  const clothMaterial = mat('#807165', 'throw')
   clothMaterial.side = T.DoubleSide
   mesh(p, cloth, clothMaterial, 0, 0, 0)
 }
@@ -642,10 +463,10 @@ function couch(p, c, decor) {
     const m = cushion(p, col, x, y, z, w, h, d, 3.1)
     m.rotation.set(-0.35, -Math.sign(x) * 0.2, angle)
   }
-  accent(-67, 63, -3, 39, 39, 15, '#81917b', 0.21)
-  accent(-46, 57, 7, 33, 24, 13, '#b76e50', -0.14)
+  accent(-67, 63, -3, 39, 39, 15, '#4d4844', 0.21)
+  accent(-46, 57, 7, 33, 24, 13, '#8b644a', -0.14)
   accent(68, 62, -3, 38, 38, 14, '#efe1c8', -0.24)
-  accent(47, 55, 9, 40, 21, 13, '#7a8974', 0.08)
+  accent(47, 55, 9, 40, 21, 13, '#454443', 0.08)
 }
 // Turned stoneware. All dimensions are centimetres from the supporting surface.
 function pottery(p, color, x, y, z, profile) {
@@ -847,79 +668,15 @@ function simple(p, form, c) {
   switch (form) {
     case 'base':
       b('#655e53', 0, 4, 0, 274, 8, 50)
-      b(c, 0, 46, -1, 282, 77, 57)
-      for (let j = 0; j < 6; j++) b(c, j * 47 - 117.5, 45, 28, 46.5, 75, 3, 0.6)
+      b('#382e26', 0, 46, -1, 282, 77, 57)
+      for (let j = 0; j < 6; j++) {
+        const x = j * 47 - 117.5
+        if (j === 0 || j === 3)
+          for (let k = 0; k < 3; k++) b(mat(c, 'wood'), x, 20 + k * 25, 28, 46.5, 24.2, 3, 0.45)
+        else b(mat(c, 'wood'), x, 45, 28, 46.5, 75, 3, 0.45)
+        b('#242220', x, 81, 29.55, 45, 1.2, 0.55)
+      }
       b(white, 0, 86, 0, 282, 4, 60, 0.6)
-      break
-    case 'hob':
-      b(c, 0, 1, 0, 60, 2, 51, 1)
-      for (let x of [-14, 14])
-        for (let z of [-12, 12])
-          mesh(
-            p,
-            cached('ring', () => new T.TorusGeometry(9, 0.35, 6, 32)),
-            steel,
-            x,
-            2,
-            z,
-          ).rotation.x = 1.57
-      break
-    case 'hood':
-      b(c, 0, 7, 0, 60, 14, 41)
-      b('#353538', 0, 4, 20, 58, 3, 1)
-      break
-    case 'sink':
-      b(steel, 0, 0.55, 0, 58, 1, 44)
-      b('#656968', 0, 1.1, 2, 53, 0.4, 35, 1)
-      cyl(p, steel, 0, 1.7, 0, 3, 0.4)
-      tap(p, -19)
-      break
-    case 'basin':
-      b(c, 0, 9, 0, 55, 18, 45, 6)
-      orb(p, '#c6c7c4', 0, 18, 3, 45, 1, 30)
-      cyl(p, steel, 0, 18.7, 2, 2, 1)
-      tap(group(p, 0, 18, 0), -18)
-      break
-    case 'toilet':
-      b(c, 0, 40, -24, 39, 74, 20, 4)
-      orb(p, c, 0, 22, 8, 35, 44, 50)
-      orb(p, c, 0, 44, 7, 39, 5, 52)
-      cyl(p, steel, 0, 76.7, -22, 2, 0.6)
-      break
-    case 'heater':
-      b(c, 11, 77, -3, 28, 44, 13, 6)
-      cyl(p, steel, 11, 68, 4, 5, 2).rotation.x = 1.57
-      cyl(p, steel, -18, 76, -3, 1, 73)
-      cyl(p, steel, -18, 104, 3, 6, 5).rotation.x = 1
-      mesh(
-        p,
-        cached(
-          'pipe',
-          () =>
-            new T.TubeGeometry(
-              new T.CatmullRomCurve3([
-                new T.Vector3(11, 60, -3),
-                new T.Vector3(4, 10, 9),
-                new T.Vector3(-18, 13, 6),
-                new T.Vector3(-18, 98, 5),
-              ]),
-              32,
-              1,
-              8,
-            ),
-        ),
-        steel,
-        0,
-        0,
-        0,
-      )
-      break
-    case 'roll':
-      b(c, 0, 3, 0, 16, 3, 3)
-      break
-    case 'spray':
-      cyl(p, c, 1, 31, 1, 1.5, 55)
-      b(c, 0, 56, 0, 6, 4, 7)
       break
     case 'fridge':
       b(c, 0, 90, -2, 90, 180, 68, 3)
@@ -959,11 +716,11 @@ export function furniture(parent, i, decor = true) {
     c = i.color
   const [w, d, h] = basic[f] || i.original || [i.w, i.d, i.h]
   p.scale.set(i.w / w, i.h / h, i.d / d)
-  if (f === 'bed') bed(p, c, i.room)
+  const custom = studioFurniture(g, i, decor)
+  if (custom) p.removeFromParent()
+  else if (f === 'bed') dressedBed(p, i, decor)
   else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120)
   else if (f === 'desk') workstation(p, c, decor, i)
-  else if (f === 'chair') titan(p, c, i.key === 'small')
-  else if (f === 'cabinet') cabinet(p, c, decor)
   else if (f === 'sofa') couch(p, c, decor)
   else if (f === 'table') dinner(p, c, decor)
   else if (f === 'seat') diningSeat(p, c)
@@ -972,7 +729,7 @@ export function furniture(parent, i, decor = true) {
   else if (f === 'tvunit') tvUnit(p, c, decor)
   else if (f === 'tv') television(p, c, decor)
   else if (f === 'plant') potPlant(p, c)
-  else simple(p, f, c)
+  else if (!premiumFitting(p, i, decor)) simple(p, f, c)
   if (i.y === 0) {
     const raised = ['desk', 'table', 'seat', 'vanity', 'stool', 'chair'].includes(f)
     const contact = i.room === 'living' ? 0.46 : 0.24
