@@ -70,6 +70,8 @@ import {
   roomName,
   bounds,
   catalog,
+  deskChoices,
+  modelKey,
   types,
   make,
   preset,
@@ -101,6 +103,7 @@ import {
 import { createTour } from './tour.js'
 import { createView } from './view.js'
 import { workspace, connectFamily, familyCache } from './family-ui.js'
+import { deskAt, drawerIssue, comparePanel, deskBedGap } from './desks.js'
 const iconset = {
   Box,
   Scan,
@@ -312,7 +315,7 @@ function restore(data) {
       !/^#[0-9a-f]{6}$/i.test(i.color)
     )
       throw Error('Invalid item')
-    return make(i.key, i.room, i.x, i.z, i.r, {
+    return make(modelKey(i), i.room, i.x, i.z, i.r, {
       name: i.name.slice(0, 80),
       color: i.color,
       detail: String(i.detail || '').slice(0, 110),
@@ -356,7 +359,14 @@ try {
 } catch {
   local = false
 }
-const view = createView(stage, () => state)
+// A desk comparison affects the renderer only. Keep edits, undo and sync
+// attached to the actual layout until someone picks "Use this desk".
+let deskPreview = null
+const view = createView(stage, () =>
+  deskPreview && !state.trial && state.mode !== 'walk' && deskPreview.id === state.selected
+    ? { ...state, items: state.items.map((i) => (i.id === deskPreview.id ? deskPreview : i)) }
+    : state,
+)
 const tray = createTray({ closePop })
 let step = 1
 const mover = createMover(state, view, { commit, changeTool, toast, ui })
@@ -628,6 +638,23 @@ function studioNotes() {
   )
 }
 function roomNotes(room) {
+  const desk =
+    room === 'second' &&
+    (deskPreview || state.items.find((i) => i.room === room && !i.hidden && deskChoices[i.key]))
+  if (desk) {
+    const gap = deskBedGap(desk, state.items)
+    return (
+      '<div class="unplaced"><b>' +
+      (gap !== null ? gap + ' cm from desk to bed' : esc(desk.name)) +
+      '</b>' +
+      desk.w +
+      ' × ' +
+      desk.d +
+      ' cm · ' +
+      esc(desk.detail) +
+      '. The desk-to-bed measurement excludes the chair and open drawers.</div>'
+    )
+  }
   if (state.layout === 'malm165' && room === 'second')
     return '<div class="unplaced"><b>TTRacing Duo V3 · RM399</b>65.5 cm base, low armrests. There is 33.25 cm to pull back before the cupboard. <a href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726" target="_blank" rel="noreferrer">View chair ↗</a></div>'
   if (studio(state.layout) && (room === 'master' || room === 'all')) return studioNotes()
@@ -687,8 +714,27 @@ function ui() {
   $('[data-a="undo"]').disabled = !undo.length
   $('[data-a="redo"]').disabled = !redo.length
   const i = selected()
+  if (deskPreview && (i?.id !== deskPreview.id || state.trial || i.hidden)) {
+    deskPreview = null
+    view.updateItems()
+  }
   document.body.classList.toggle('editing', !!i)
   tray.sync(i?.id)
+  if (deskPreview) {
+    side.innerHTML = comparePanel(deskPreview, i, state.items, { btn, esc, icon })
+    const range = $('#deskHeight')
+    if (range) {
+      range.oninput = () => {
+        deskPreview.h = Number(range.value)
+        $('.desk-lift b').textContent = deskPreview.h + ' cm'
+        if (deskPreview.drawerOpen && drawerIssue(deskPreview, state.items)) deskPreview.drawerOpen = false
+        view.updateItems()
+      }
+      range.onchange = () => ui()
+    }
+    view.draw()
+    return
+  }
   if (i) {
     detail(i)
     view.draw()
@@ -718,6 +764,8 @@ function ui() {
   const blocked = chairs && chairs.gap < 44
   const narrow = gap !== null && gap < 44
   const studioView = showMaster && studio(state.layout)
+  const compareDesk =
+    state.room === 'second' && !storage && !isgift && list.find((i) => !i.hidden && deskChoices[i.key])
   const alert = single || narrow || n > 0 || blocked
   const review = single
     ? '<span class="fit-info"><b>Two desks won’t fit</b><small>' +
@@ -738,7 +786,7 @@ function ui() {
             : 'Check layout'
   const notes = storage
     ? ''
-    : !isgift && furnished(state.layout) && !state.dirty
+    : compareDesk || (!isgift && furnished(state.layout) && !state.dirty)
       ? roomNotes(state.room)
       : !isgift && showMaster && !state.dirty
         ? single
@@ -868,13 +916,16 @@ function ui() {
       ? '<div class="note">Red markers follow the show-unit stickers. Amber marks shower glass awaiting developer confirmation. Fixture sizes are estimates.</div>'
       : '') +
     '</div>' +
-    '<div class="aside-foot"><button class="fit ' +
-    (!alert ? 'good' : '') +
-    '" data-a="fit">' +
-    icon(alert ? 'TriangleAlert' : 'CheckCircle2') +
-    review +
-    icon('ChevronRight') +
-    '</button>' +
+    '<div class="aside-foot">' +
+    (compareDesk && !alert
+      ? primary('compareDesk:' + compareDesk.id, 'Layers', 'Compare desks', true)
+      : '<button class="fit ' +
+        (!alert ? 'good' : '') +
+        '" data-a="fit">' +
+        icon(alert ? 'TriangleAlert' : 'CheckCircle2') +
+        review +
+        icon('ChevronRight') +
+        '</button>') +
     primary('add', 'Plus', 'Add furniture') +
     '</div>'
   side.querySelector('.list').scrollTop = scroll
@@ -949,6 +1000,7 @@ function detail(i) {
     btn('duplicate', 'Copy', 'Duplicate') +
     '</div>' +
     '<div class="gap-card live-preview"></div>' +
+    (deskChoices[i.key] && !i.hidden ? primary('compareDesk:' + i.id, 'Layers', 'Compare desks', true) : '') +
     (i.key === 'duov3'
       ? '<div class="note">Duo V3 Black · RM399 before shipping. Modelled at the lowest setting. <a target="_blank" rel="noreferrer" href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726">View on TTRacing ↗</a></div>'
       : '') +
@@ -1086,7 +1138,7 @@ function sourceInfo() {
   )
 }
 function review() {
-  const issues = problems(here()),
+  const issues = problems(here().map((item) => (item.id === deskPreview?.id ? deskPreview : item))),
     master = all() || state.room === 'master'
   const plan = state.layout === 'plan'
   const { width, needed, shortfall } = masterFit()
@@ -1137,7 +1189,10 @@ function review() {
     .join('')
   showDialog(
     'Layout check',
-    (furnished(state.layout) && !state.dirty ? roomNotes(state.room) : '') +
+    ((furnished(state.layout) && !state.dirty) ||
+    (state.room === 'second' && here().some((i) => deskChoices[i.key] && !i.hidden))
+      ? roomNotes(state.room)
+      : '') +
       notice +
       (issues.length ? text : '<p>All visible pieces are inside the fixed walls.</p>') +
       (master && !studioView
@@ -1460,6 +1515,42 @@ function action(value, el) {
   closePop()
   if (family?.action(a, id)) return
   switch (a) {
+    case 'compareDesk': {
+      const original = state.items.find((j) => j.id === id && deskChoices[j.key] && !j.hidden)
+      if (!original) break
+      state.selected = id
+      deskPreview = { ...original }
+      ui()
+      break
+    }
+    case 'tryDesk':
+      if (!deskPreview || !i || !Object.hasOwn(deskChoices, id)) break
+      deskPreview = id === i.key ? { ...i } : deskAt(i, id)
+      view.updateItems()
+      ui()
+      break
+    case 'tryTray':
+      if (!deskPreview || drawerIssue(deskPreview, state.items)) break
+      deskPreview.drawerOpen = !deskPreview.drawerOpen
+      view.updateItems()
+      ui()
+      break
+    case 'endDesk':
+      deskPreview = null
+      view.updateItems()
+      ui()
+      break
+    case 'useDesk': {
+      if (!i || !deskPreview || violation(deskPreview, state.items)) break
+      const { drawerOpen, ...next } = deskPreview
+      deskPreview = null
+      commit(() => {
+        Object.assign(i, next)
+        state.selected = null
+      })
+      toast('Desk updated · Undo to restore')
+      break
+    }
     case 'familyHome':
       if (familyURL) location.assign(familyURL)
       break
@@ -1850,7 +1941,7 @@ stage.onpointerdown = (e) => {
     return
   }
   const pan = e.button !== 0 || state.tool === 'pan' || e.shiftKey
-  const id = !pan && view.pick(x, y),
+  const id = !deskPreview && !pan && view.pick(x, y),
     item = state.items.find((i) => i.id === id)
   drag = {
     id,
@@ -2000,7 +2091,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.metaKey || e.ctrlKey) return
   if (['m', 'v', 'h'].includes(k)) changeTool({ m: 'measure', v: 'select', h: 'pan' }[k])
-  if (!i) return
+  if (!i || deskPreview) return
   if (k === 's' && !i.parked) action('store:' + i.id)
   if (k === 'r') action('rotate')
   if (k === 'delete' || k === 'backspace') {

@@ -199,7 +199,7 @@ function keyboard(g, scale = 1) {
     }
   }
 }
-function monitor(g, side) {
+function monitor(g, side, wallpaper) {
   // Two opposing VESA arms, a ring clamp and the visible cable return.
   const anchor = side * 27
   rod(g, black, [0, 21, -30], [side * 16, 28, -31], 1.8)
@@ -221,34 +221,36 @@ function monitor(g, side) {
   box(p, iron, 0, 0, -2.8, 27, 18, 3, 1.4)
   box(p, black, 0, 0, 0, 54, 31.4, 3.2, 0.75)
   box(p, '#0d0e11', 0, 0, 1.6, 53.65, 31, 0.15)
-  const screen = painted(
-    'smoke',
-    480,
-    270,
-    (c, w, h) => {
-      gradient(
-        c,
-        w,
-        h,
-        [
-          [0, '#55585b'],
-          [0.24, '#343537'],
-          [0.55, '#252528'],
-          [0.9, '#141517'],
-          [1, '#202123'],
-        ],
-        0.55,
-      )
-      c.fillStyle = '#ffffff06'
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.lineTo(w * 0.87, 0)
-      c.lineTo(w * 0.28, h)
-      c.lineTo(0, h)
-      c.fill()
-    },
-    { roughness: 0.36, metalness: 0.17, emissive: '#121318', emissiveIntensity: 0.48 },
-  )
+  const screen =
+    wallpaper ||
+    painted(
+      'smoke',
+      480,
+      270,
+      (c, w, h) => {
+        gradient(
+          c,
+          w,
+          h,
+          [
+            [0, '#55585b'],
+            [0.24, '#343537'],
+            [0.55, '#252528'],
+            [0.9, '#141517'],
+            [1, '#202123'],
+          ],
+          0.55,
+        )
+        c.fillStyle = '#ffffff06'
+        c.beginPath()
+        c.moveTo(0, 0)
+        c.lineTo(w * 0.87, 0)
+        c.lineTo(w * 0.28, h)
+        c.lineTo(0, h)
+        c.fill()
+      },
+      { roughness: 0.36, metalness: 0.17, emissive: '#121318', emissiveIntensity: 0.48 },
+    )
   graphic(p, screen, 0, 0.45, 1.72, 52.7, 29.3)
   box(p, '#767270', 0, -14.96, 1.76, 2, 0.2, 0.14)
   box(p, brass, 23.5, -14.97, 1.77, 0.3, 0.14, 0.15)
@@ -285,11 +287,16 @@ function magnus(g, c, decor) {
   keyboard(group(p, -9, 0.52, 14))
   oval(p, '#101114', 24.6, 2, 14, 6.8, 4.55, 11.8)
   box(p, edge, 24.6, 4.25, 12.3, 0.7, 0.6, 2.2, 0.23)
-  disc(p, black, 0, 1, -30, 4.8, 2)
-  disc(p, iron, 0, 13, -30, 2.1, 23)
+  deskMedia(p)
+}
+
+function deskMedia(p, shallow = false) {
+  const mount = shallow ? group(p, 0, 0, 6) : p
+  disc(mount, black, 0, 1, -30, 4.8, 2)
+  disc(mount, iron, 0, 13, -30, 2.1, 23)
   for (const s of signs) {
-    monitor(p, s)
-    const speaker = group(p, s * 61.7, 0, -6)
+    monitor(mount, s, shallow ? blueWave(s) : null)
+    const speaker = group(p, s * (shallow ? 61 : 61.7), 0, -6)
     speaker.rotation.y = -s * 0.25
     box(speaker, black, 0, 1, 0, 10.3, 2, 12, 0.5)
     box(speaker, '#27272a', 0, 10, 0, 11, 18, 12, 1.15)
@@ -302,6 +309,194 @@ function magnus(g, c, decor) {
       oval(speaker, '#151517', 0, y, 6.28, r * 1.03, r * 1.03, 1.4)
     }
   }
+}
+
+// The monitors share one continuous wallpaper, split at the centre bezel.
+function blueWave(side) {
+  const screen = painted(
+    'blue-wave-' + side,
+    512,
+    288,
+    (ctx, w, h) => {
+      ctx.translate(side > 0 ? -w : 0, 0)
+      gradient(ctx, 2 * w, h, [
+        [0, '#15263e'],
+        [0.45, '#345b73'],
+        [1, '#0c1c30'],
+      ])
+      for (let n = 0; n < 100; n++) {
+        const t = n / 100
+        ctx.strokeStyle = 'hsla(' + (181 + 39 * t) + ',69%,' + (73 - 48 * t) + '%,0.65)'
+        ctx.lineWidth = n % 10 === 0 ? 3 : 1.6
+        ctx.beginPath()
+        ctx.moveTo(0, 186 + 140 * t)
+        ctx.bezierCurveTo(210, -120 + 160 * t, 435, 219 - 65 * t, 610, 140 + 70 * t)
+        ctx.bezierCurveTo(810, 60 + 183 * t, 885, 246 + 85 * t, 1024, -20 + 110 * t)
+        ctx.stroke()
+      }
+    },
+    { roughness: 0.35, emissive: '#a9d4e7', emissiveIntensity: 0.62 },
+  )
+  if (screen.map) screen.emissiveMap = screen.map
+  return screen
+}
+
+function carbonTop(deck, color) {
+  const twill = painted(
+    'carbon-twill-' + color,
+    128,
+    128,
+    (c) => {
+      // Two over / two under weave. Fine parallel filaments follow each bundle.
+      for (let row = 0; row < 8; row++)
+        for (let col = 0; col < 8; col++) {
+          c.save()
+          c.translate(col * 16 + 8, row * 16 + 8)
+          if ((row - col + 8) % 4 < 2) c.rotate(pi / 2)
+          c.translate(-8, -8)
+          gradient(c, 16, 16, [
+            [0, '#949494'],
+            [0.35, '#fcfcfc'],
+            [0.8, '#b9b9b9'],
+            [1, '#848484'],
+          ])
+          c.fillStyle = '#27272b2b'
+          for (let y = 0; y < 16; y += 3) c.fillRect(0, y, 16, 1)
+          c.restore()
+        }
+    },
+    { color, roughness: 0.46, metalness: 0.1 },
+  )
+  if (twill.map) {
+    twill.map.wrapS = twill.map.wrapT = T.RepeatWrapping
+    twill.map.repeat.setScalar(1 / 8)
+    twill.map.rotation = pi / 4
+  }
+  // The outside dimensions include the edge bevel. Shape Y becomes negative Z.
+  const shape = new T.Shape()
+  shape.moveTo(-77, 29.82)
+  shape.lineTo(77, 29.82)
+  shape.quadraticCurveTo(79.82, 29.82, 79.82, 27)
+  shape.lineTo(79.82, -27)
+  shape.quadraticCurveTo(79.82, -29.82, 77, -29.82)
+  shape.lineTo(41, -29.82)
+  shape.bezierCurveTo(38, -29.82, 36, -25.75, 32, -25.75)
+  shape.lineTo(-32, -25.75)
+  shape.bezierCurveTo(-36, -25.75, -38, -29.82, -41, -29.82)
+  shape.lineTo(-77, -29.82)
+  shape.quadraticCurveTo(-79.82, -29.82, -79.82, -27)
+  shape.lineTo(-79.82, 27)
+  shape.quadraticCurveTo(-79.82, 29.82, -77, 29.82)
+  const top = new T.ExtrudeGeometry(shape, {
+    depth: 1.5,
+    bevelSize: 0.18,
+    bevelThickness: 0.15,
+    bevelSegments: 3,
+    curveSegments: 10,
+  })
+  mesh(deck, top.rotateX(-pi / 2), twill, 0, -1.65, 0)
+}
+
+function comparisonSetup(deck, width) {
+  // Keep the keyboard and screens in the same room position when the desk
+  // is shortened from the right. All accessories stay within the 60 cm depth.
+  const setup = group(deck, 68 - width / 2, 0, 0)
+  deskMedia(setup, true)
+  keyboard(group(setup, -6, 0, 12))
+  box(setup, '#15171c', 29, 0.15, 11, 29, 0.3, 24, 0.13)
+  oval(setup, iron, 28, 2.54, 11, 6.8, 4.55, 11.8)
+  box(setup, edge, 28, 4.8, 9.5, 0.72, 0.56, 2.15, 0.22)
+}
+
+// Independent stages let the legs telescope without stretching the slab,
+// drawer or screens. The tray, recess and frame are visual estimates.
+function adjustableDesk(g, i, decor) {
+  const carbon = i.key === 'cfdrawer'
+  const width = i.key === 'arise140' ? 140 : 160
+  const thickness = carbon ? 1.8 : 1.5
+  const span = width - 30
+  const id = [i.key, i.color, decor].join('/')
+  if (!prototypes.has(id)) {
+    const feet = new T.Group(),
+      deck = new T.Group(),
+      tray = new T.Group()
+    if (carbon) carbonTop(deck, i.color)
+    else box(deck, walnut(i.color), 0, -thickness / 2, 0, width, thickness, 60, 0.13)
+    for (const s of signs) {
+      const x = (span / 2) * s
+      for (const z of [-24, 24]) disc(feet, black, x, 0.45, z, 2.7, 0.9)
+      box(feet, iron, x, 2.3, 0, 8.6, 3.1, 57, 0.55)
+      box(feet, black, x, 34, 0, 7.8, 61, 8.6, 0.56)
+      box(feet, gunmetal, x, 64.2, 0, 8.1, 1.1, 8.9, 0.32)
+      box(deck, iron, x, -32.6, 0, 6.85, 58, 7.7, 0.42)
+      box(deck, black, x, -thickness - 1.15, 0, 9, 2.3, 48, 0.32)
+      // Fixed slides on either side of the moving tray.
+      box(deck, black, s * 31.4, -thickness - 2.15, 11.8, 0.8, 4.3, 26.4, 0.15)
+      box(tray, iron, s * 30.53, -4.4, 11.6, 0.64, 4.4, 26.2, 0.14)
+      box(tray, edge, s * 30.9, -4.2, 11.6, 0.2, 1.2, 25, 0.06)
+    }
+    box(deck, iron, 0, -thickness - 2.3, -10.5, span, 4.6, 8, 0.48)
+    const controller = group(deck, width / 2 - 20, -thickness - 1.3, 28.2)
+    box(controller, black, 0, 0, 0, 16, 2.6, 3.4, 0.52)
+    for (let n = 0; n < 6; n++)
+      box(
+        controller,
+        n === 0 ? '#8ec7da' : '#999b9f',
+        -5.4 + n * 2.1,
+        0.1,
+        1.74,
+        n === 0 ? 2.4 : 0.86,
+        0.38,
+        0.08,
+      )
+    // Tray face closed at z=25.5 and open at z=45.5. The underside
+    // clears the Duo V3's 62 cm armrests at the lowest desk setting.
+    box(tray, black, 0, -6.3, 12, 61.5, 0.6, 26.8, 0.14)
+    box(tray, iron, 0, -4.35, -1.15, 61, 4.5, 0.7, 0.16)
+    box(tray, iron, 0, -4.35, 25, 62, 4.5, 1, 0.23)
+    box(tray, black, 0, -3.15, 25.45, 26, 0.77, 0.1, 0.04)
+    if (decor) comparisonSetup(deck, width)
+    const parts = new T.Group()
+    parts.add(bake(feet), bake(deck), bake(tray))
+    prototypes.set(id, parts)
+  }
+  const parts = prototypes.get(id).clone()
+  const [, deck, tray] = parts.children
+  const height = carbon ? T.MathUtils.clamp(i.h, 71, 118) : T.MathUtils.clamp(i.h, 70.5, 113)
+  deck.position.y = tray.position.y = height
+  tray.position.z = i.drawerOpen ? 20 : 0
+  parts.scale.set(i.w / width, i.h / height, i.d / 60)
+  g.add(parts)
+  return true
+}
+
+// Fixed-height dark oak desk. The outlined drawer pedestal includes the
+// right steel legs in its 40 cm width. Front reveals and slab are estimates.
+function ankerDesk(g, color, decor) {
+  const oak = walnut(color)
+  box(g, oak, 0, 73.5, 0, 160, 2, 60, 0.18)
+  for (const side of signs) {
+    const x = 78 * side
+    for (const z of [-28, 28]) {
+      box(g, black, x, 36.5, z, 3, 72, 3, 0.12)
+      box(g, iron, x, 0.25, z, 3.1, 0.5, 3.1, 0.09)
+    }
+    box(g, black, x, 2, 0, 3, 3, 53, 0.09)
+    box(g, black, x, 71, 0, 3, 3, 53, 0.09)
+    box(g, black, -18.25, 71, 28 * side, 116.5, 3, 3, 0.1)
+  }
+  box(g, iron, -18.25, 30, -28, 116.5, 6, 2.6, 0.14)
+  box(g, black, 59.5, 1.5, 0, 36, 3, 49, 0.2)
+  box(g, oak, 58.25, 37.75, -0.7, 36.5, 69.5, 54.5, 0.14)
+  box(g, oak, 78, 37.75, 0, 3, 69.5, 53, 0.14)
+  box(g, black, 58.25, 37.75, 26.95, 36.5, 69.5, 0.9)
+  for (let row = 0; row < 3; row++) {
+    const y = 14.5 + 23.1 * row
+    box(g, oak, 58.25, y, 28.35, 35.9, 22.3, 2, 0.16)
+    box(g, black, 58.25, y + 9.5, 29.33, 14, 1.65, 0.18, 0.07)
+    box(g, gunmetal, 58.25, y + 10.14, 29.43, 13.8, 0.25, 0.13, 0.05)
+  }
+  if (decor) comparisonSetup(group(g, 0, 74.5, 0), 160)
 }
 
 function casterBase(g) {
@@ -851,8 +1046,10 @@ function display(g, c, decor, hung, w) {
 
 export function studioFurniture(g, i, decor = true) {
   const key = i.key
+  if (['cfdrawer', 'arise160', 'arise140'].includes(key)) return adjustableDesk(g, i, decor)
   const defaults = {
     magnus: [150, 70, 74],
+    anker160: [160, 60, 74.5],
     collectors: [180, 18, 23],
     pegboard: [70, 15, 64],
     showcase: [Math.max(34, i.w), 26, 52],
@@ -870,6 +1067,9 @@ export function studioFurniture(g, i, decor = true) {
   if (!prototypes.has(cacheKey)) {
     const p = new T.Group()
     switch (key) {
+      case 'anker160':
+        ankerDesk(p, i.color, decor)
+        break
       case 'magnus':
         magnus(p, i.color, decor)
         break

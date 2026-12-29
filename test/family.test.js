@@ -67,7 +67,7 @@ test('the middle room fits a 65.5 cm Duo base at low height alongside the queen,
   const c = get('duov3')
   assert.equal(c.url, duoListing)
   assert.deepEqual([c.w, c.d, c.h], [65.5, 65.5, 112])
-  assert.equal(get('desk').w, 160)
+  assert.deepEqual(box(get('cfdrawer')), [340, 56, 500, 116])
   assert.equal(box(get('queen'))[0] - box(c)[2], 7.25)
   assert.equal(box(get('slim'))[1] - box(c)[3], 33.25)
   assert.equal(violation({ ...c, z: c.z + 33 }, items), '')

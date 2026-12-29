@@ -1,3 +1,4 @@
+import { deskChoices } from './plan.js'
 // The published GitHub homepage joins the shared plan without a stored invitation.
 // Local workspaces, downloaded files and presentation previews stay independent.
 const site = 'https://skyline-kuchai-family.honedcockatoo32.chatgpt.site'
@@ -79,7 +80,13 @@ export function familyAPI({ key, endpoint }, send = fetch) {
 // Share the plan, never the camera, selection, draft drag or pasted tracking links.
 export function familyPlan(snapshot) {
   const plan = JSON.parse(snapshot)
-  plan.items = plan.items.map(({ id, form, url, ...item }) => {
+  plan.items = plan.items.map(({ id, form, url, drawerOpen, ...item }) => {
+    const product = deskChoices[item.key]
+    if (product) {
+      item.model = item.key
+      item.key = 'desk'
+      if (url === product.url) return { ...item, url }
+    }
     if (url) {
       try {
         const u = new URL(url)

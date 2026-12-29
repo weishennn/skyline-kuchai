@@ -859,6 +859,42 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         )
       }
       case 'desk': {
+        if (['cfdrawer', 'arise140', 'arise160', 'anker160'].includes(i.key)) {
+          const carbon = i.key === 'cfdrawer',
+            fixed = i.key === 'anker160'
+          let out = carbon
+            ? shape(
+                'M-77 -30H77Q80 -30 80 -27V27Q80 30 77 30H41C37 30 36 26 32 26H-32C-36 26 -37 30 -41 30H-77Q-80 30 -80 27V-27Q-80 -30 -77 -30Z',
+                c,
+                ink,
+              )
+            : wood(160, 60, 2)
+          if (fixed) out += rect(59, 29, 39, 2, '#292321', 1)
+          else {
+            const w = i.key === 'arise140' ? 71 : 62
+            if (i.drawerOpen)
+              out += rect(0, 37, w, 17, '#22262b', 1, ink) + rect(0, 36, w - 3, 13, '#44474c', 1)
+            out +=
+              rect(0, i.drawerOpen ? 45 : carbon ? 25 : 29, w, 1.4, '#18191c', 0.5, highlight) +
+              rect(60, 28, 15, 3, '#151619', 1)
+          }
+          if (s.decor) {
+            const offset = i.key === 'arise140' ? -2 : -12
+            out += turn(
+              offset,
+              0,
+              0,
+              rect(-6, 12, 44, 14, '#16171a', 1, highlight) +
+                rect(28, 12, 26, 22, '#212329', 1) +
+                oval(28, 11, 3.4, 5, '#41464c'),
+            )
+            for (const side of [-1, 1])
+              out +=
+                turn(offset + side * 26, -15, side * 9, rect(0, 0, 51, 4, '#101319', 1, highlight)) +
+                rect(offset + side * 61, -6, 9, 12, '#1f2126', 1, line)
+          }
+          return draw(160, 60, out)
+        }
         if (i.key === 'magnus') {
           let out = rect(0, 0, 150, 70, c, 1, ink) + rect(0, -29, 149, 10, '#373535')
           if (s.decor) {

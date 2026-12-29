@@ -167,6 +167,10 @@ export const catalog = {
   malm: ['MALM', 'Storage bed · Black-brown', 195, 210, 100, 'bed', '#382921'],
   pax: ['PAX / MEHAMN', 'Sliding wardrobe · Dark grey / Walnut', 200, 66, 236.4, 'wardrobe', '#705039'],
   desk: ['UTMANING', 'Electric gaming desk · Black', 160, 80, 74, 'desk', '#262629'],
+  cfdrawer: ['18 mm CF + Drawer', 'Carbon weave · Electric 71–118 cm', 160, 60, 74, 'desk', '#2a2c30'],
+  arise160: ['OKDO ARISE 160', 'Walnut 160 · Electric 70.5–113 cm · Drawer', 160, 60, 74, 'desk', '#875539'],
+  arise140: ['OKDO ARISE 140', 'Walnut 140 · Electric 70.5–113 cm · Drawer', 140, 60, 74, 'desk', '#875539'],
+  anker160: ['Anker 160', 'Dark oak · Fixed 74.5 cm · Side drawers', 160, 60, 74.5, 'desk', '#765035'],
   regular: ['TITAN Evo', 'Stealth · Regular', 70, 70, 132, 'chair', '#222224'],
   small: ['TITAN Evo', 'Stealth · Small', 70, 70, 128, 'chair', '#252527'],
   duov3: ['TTRacing Duo V3', 'Black · Hybrid leatherette · Low setting', 65.5, 65.5, 112, 'chair', '#222428'],
@@ -203,6 +207,43 @@ export const catalog = {
 }
 export const types = Object.keys(catalog)
 export const duoListing = 'https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726'
+const ariseLink =
+  'https://www.lazada.com.my/products/okdo-arise-walnut-standing-desk-with-drawer-electric-height-adjustable-study-table-705-113cm-sit-stand-80w-motor-48db-3-memory-150kg-120140160cm-i15032296905-s'
+export const deskChoices = {
+  cfdrawer: {
+    label: 'Carbon 160',
+    price: 'RM400+',
+    range: [71, 118],
+    plate: 18,
+    url: 'https://shopee.com.my/product/593840847/24110784773?rModelId=275090961724',
+  },
+  arise160: {
+    label: 'Walnut 160',
+    price: 'RM432.65',
+    range: [70.5, 113],
+    plate: 15,
+    url: ariseLink + '128796521492.html',
+  },
+  arise140: {
+    label: 'Walnut 140',
+    price: 'RM390.15',
+    range: [70.5, 113],
+    plate: 15,
+    url: ariseLink + '128796521490.html',
+  },
+  anker160: {
+    label: 'Oak 160',
+    price: 'RM320',
+    url: 'https://www.amazinghome.my/products/anker-160cm-study-table-office-desk-with-drawer',
+  },
+}
+// Family snapshots retain the standard desk type so older editor tabs can
+// still load, reposition, and save the correct footprint.
+export function modelKey(item) {
+  if (item.key !== 'desk') return item.key
+  if (Object.hasOwn(deskChoices, item.model)) return item.model
+  return Object.keys(deskChoices).find((key) => item.detail === catalog[key][1]) || 'desk'
+}
 export const make = (key, room, x, z, r = 0, extra = {}) => {
   const [name, detail, w, d, h, form, color] = catalog[key]
   return {
@@ -221,6 +262,7 @@ export const make = (key, room, x, z, r = 0, extra = {}) => {
     color,
     y: 0,
     ...(key === 'duov3' ? { url: duoListing } : {}),
+    ...(deskChoices[key] ? { url: deskChoices[key].url } : {}),
     ...extra,
   }
 }
@@ -255,6 +297,7 @@ function studioLayout(mode) {
   const other = preset('home')
     .filter((i) => i.room !== 'master' && i.key !== 'pax')
     .map((i) => {
+      if (requested && i.room === 'second' && i.key === 'desk') return make('cfdrawer', 'second', 420, 86)
       if (i.room === 'second' && i.key === 'small')
         return requested ? make('duov3', 'second', 400, 158, 180) : make('office', 'second', 398, 171, 180)
       const finish = {
@@ -473,13 +516,18 @@ export function problems(items) {
         if (across + span / 2 <= top.w * 0.34) continue
       }
       const [c, d] = i.form === 'chair' ? [i, j] : [j, i]
-      if (c.form === 'chair' && d.form === 'desk' && c.r === (d.r + 180) % 360 && d.h >= 72) {
+      if (c.form === 'chair' && d.form === 'desk' && c.r === (d.r + 180) % 360) {
+        const clears =
+          c.key === 'duov3' && deskChoices[d.key]?.range
+            ? c.y + (62 * c.h) / 112 <= d.y + d.h - 6.6
+            : d.h >= 72
         const dz =
           (c.x - d.x) * Math.sin((d.r * Math.PI) / 180) + (c.z - d.z) * Math.cos((d.r * Math.PI) / 180)
-        const across = Math.abs(
-          (c.x - d.x) * Math.cos((d.r * Math.PI) / 180) - (c.z - d.z) * Math.sin((d.r * Math.PI) / 180),
-        )
-        if (dz >= d.d / 2 - 6 && across + c.w / 2 <= d.w / 2 - 10) continue // modest under-desk tuck, not operating clearance
+        const across =
+          (c.x - d.x) * Math.cos((d.r * Math.PI) / 180) - (c.z - d.z) * Math.sin((d.r * Math.PI) / 180)
+        // The Anker drawer pedestal occupies the rightmost quarter.
+        const free = d.key !== 'anker160' || across + c.w / 2 <= d.w / 4
+        if (clears && free && dz >= d.d / 2 - 6 && Math.abs(across) + c.w / 2 <= d.w / 2 - 10) continue
       }
       out.push({ i, j, text: 'Overlaps ' + j.name })
     }

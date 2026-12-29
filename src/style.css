@@ -1931,3 +1931,129 @@ a.menu:hover {
   font-weight: 650;
   color: #99451e;
 }
+
+/* Bedroom 2 desk comparisons share one camera and a fixed rear corner. */
+.detail .secondary[data-a^='compareDesk'] {
+  width: 100%;
+  margin: 2px 0 10px;
+}
+.desk-choice {
+  flex: 1;
+  font-size: 13px;
+}
+.desk-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.desk-options button {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  min-height: 66px;
+  border: 1px solid #e4e0db;
+  border-radius: 12px;
+  padding: 8px 9px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.desk-options button[aria-pressed='true'] {
+  background: #fff7f0;
+  border-color: #b7572b;
+  box-shadow: inset 0 0 0 0.5px #b7572b;
+}
+.desk-options i {
+  width: 24px;
+  height: 32px;
+  flex: none;
+  border-radius: 5px;
+  background: repeating-linear-gradient(12deg, #875539, #845236 1px, #704733 2px, #905c40 4px);
+}
+.desk-options i.anker160 {
+  background: repeating-linear-gradient(4deg, #6b4935, #73503a 1px, #78543b 3px, #694531 4px);
+}
+.desk-options i.cfdrawer {
+  background: repeating-linear-gradient(45deg, #24252b, #24252b 2px, #36383e 2px, #36383e 4px);
+}
+.desk-options small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #776d63;
+}
+.desk-caption,
+.desk-lift,
+.desk-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+}
+.desk-caption {
+  margin: 20px 0 12px;
+}
+.desk-caption span {
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: #edf4ed;
+  color: #405d46;
+}
+.desk-lift {
+  padding-block: 8px 13px;
+}
+.desk-lift label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.desk-lift b {
+  margin-left: 5px;
+}
+.desk-lift input[type='range'] {
+  margin: 0;
+  padding: 0;
+  min-width: 60px;
+  height: 27px;
+  border: 0;
+  accent-color: var(--accent);
+  cursor: ew-resize;
+}
+.test-tray {
+  height: 38px;
+  border-radius: 9px;
+  background: #f4f2ef;
+  width: 100%;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.desk-links {
+  margin: 16px 0 10px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.desk-links button {
+  font-weight: 600;
+  color: #72685f;
+}
+.desk-choice p {
+  font-size: 12px;
+  color: #736c63;
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.desk-choice .desk-warn {
+  font-weight: 650;
+  color: #a3461e;
+}
+.desk-choice + .aside-foot {
+  grid-template-columns: 0.75fr 1.25fr;
+  align-items: stretch;
+}
+.desk-choice + .aside-foot button {
+  height: 42px;
+  font-size: 13px;
+}
