@@ -63,7 +63,7 @@ export function violation(item, items) {
 }
 
 export function masterGap(items, pose) {
-  const left = items.find((i) => i.room === 'master' && i.key === 'pax' && !i.hidden)
+  const left = items.find((i) => i.room === 'master' && ['pax', 'pax46'].includes(i.key) && !i.hidden)
   const bed = items.find((i) => i.room === 'master' && i.form === 'bed' && !i.hidden)
   if (!left || !bed) return null
   const [, z, right, end] = box(left),
@@ -161,8 +161,8 @@ export function suggestPlacement(piece, items, { auto = true, near } = {}) {
 
 // Swap only the selected bed. Reuse its matching stored counterpart when
 // possible, retaining any custom finish and avoiding a new copy on every swap.
-export function bedSwap(bed, items) {
-  const replacement = make(bed.key === 'malm' ? 'queen' : 'malm', bed.room, bed.x, bed.z, bed.r, {
+export function bedSwap(bed, items, malm = 'malm') {
+  const replacement = make(bed.key === 'queen' ? malm : 'queen', bed.room, bed.x, bed.z, bed.r, {
     color: bed.color,
   })
   const saved = items.find(

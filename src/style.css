@@ -1905,3 +1905,29 @@ a.menu:hover {
     padding-bottom: 5px;
   }
 }
+.studio-options button:first-child {
+  flex: 1.38;
+  white-space: nowrap;
+}
+.studio-options button {
+  padding-inline: 3px;
+  font-size: 11px;
+}
+.aisle-check {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  background: #f4f1eb;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #5c5047;
+}
+.aisle-check strong {
+  color: #2d302b;
+}
+.aisle-check button {
+  margin: 5px 0 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: #99451e;
+}

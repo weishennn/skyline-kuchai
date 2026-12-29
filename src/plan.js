@@ -154,11 +154,22 @@ export const doors = [
 ]
 export const catalog = {
   magnus: ['MAGNUS Pro', 'Secretlab · Regular · Black', 150, 70, 74, 'desk', '#242427'],
+  malm165: ['MALM · 165', 'Storage bed · Black-brown · Requested frame', 165, 210, 100, 'bed', '#302522'],
+  pax46: [
+    'PAX / MEHAMN · 46',
+    'Sliding doors · Dark grey / Walnut · Requested depth',
+    200,
+    46,
+    236,
+    'wardrobe',
+    '#684534',
+  ],
   malm: ['MALM', 'Storage bed · Black-brown', 195, 210, 100, 'bed', '#382921'],
   pax: ['PAX / MEHAMN', 'Sliding wardrobe · Dark grey / Walnut', 200, 66, 236.4, 'wardrobe', '#705039'],
   desk: ['UTMANING', 'Electric gaming desk · Black', 160, 80, 74, 'desk', '#262629'],
   regular: ['TITAN Evo', 'Stealth · Regular', 70, 70, 132, 'chair', '#222224'],
   small: ['TITAN Evo', 'Stealth · Small', 70, 70, 128, 'chair', '#252527'],
+  duov3: ['TTRacing Duo V3', 'Black · Hybrid leatherette · Low setting', 65.5, 65.5, 112, 'chair', '#222428'],
   cabinet: ['LANESUND', 'Glass-door cabinet · Grey-brown', 121, 37, 152, 'cabinet', '#847361'],
   showcase: ['Wall showcase', 'Smoked glass · Warm LED · Custom', 198, 26, 52, 'showcase', '#413833'],
   collectors: ['Window shelf', 'Collectibles · Custom', 180, 18, 23, 'showcase', '#3b322a'],
@@ -191,9 +202,27 @@ export const catalog = {
   roll: ['Roll holder', 'Bathroom accessory', 16, 10, 6, 'roll', '#b5b6b4'],
 }
 export const types = Object.keys(catalog)
+export const duoListing = 'https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726'
 export const make = (key, room, x, z, r = 0, extra = {}) => {
   const [name, detail, w, d, h, form, color] = catalog[key]
-  return { id: crypto.randomUUID(), key, room, x, z, r, name, detail, w, d, h, form, color, y: 0, ...extra }
+  return {
+    id: crypto.randomUUID(),
+    key,
+    room,
+    x,
+    z,
+    r,
+    name,
+    detail,
+    w,
+    d,
+    h,
+    form,
+    color,
+    y: 0,
+    ...(key === 'duov3' ? { url: duoListing } : {}),
+    ...extra,
+  }
 }
 export function gifts() {
   const g = (key, room, x, z, r = 0, y = 0) => make(key, room, x, z, r, { gift: true, y })
@@ -216,16 +245,18 @@ export function gifts() {
 }
 // One centimetre system is shared by the editor, plan view and walker.
 // The studio scenes share the same furnished rooms beyond the master.
-export const studio = (mode) => ['twin', 'solo', 'roomy'].includes(mode)
+export const studio = (mode) => ['malm165', 'twin', 'solo', 'roomy'].includes(mode)
 export const furnished = (layout) => layout === 'home' || layout === 'entry' || studio(layout)
 function studioLayout(mode) {
   const solo = mode === 'solo',
-    roomy = mode === 'roomy'
+    roomy = mode === 'roomy',
+    requested = mode === 'malm165'
   const at = (key, x, z, r = 0, props = {}) => make(key, 'master', x + 10, z + 54, r, props)
   const other = preset('home')
     .filter((i) => i.room !== 'master' && i.key !== 'pax')
     .map((i) => {
-      if (i.room === 'second' && i.key === 'small') return make('office', 'second', 398, 171, 180)
+      if (i.room === 'second' && i.key === 'small')
+        return requested ? make('duov3', 'second', 400, 158, 180) : make('office', 'second', 398, 171, 180)
       const finish = {
         sofa: '#b6a794',
         diningchair: '#9e8c77',
@@ -241,7 +272,23 @@ function studioLayout(mode) {
     })
   // The full-size frame leaves just 52 cm behind a 70 cm deep desk.
   // A 70 cm wheelbase must be tucked, including 21.5 cm under the desk.
-  const station = (x, chair) => [at('magnus', x, 37), at(chair, x, roomy ? 81 : 85.5, 180)]
+  const station = (x, chair) => [at('magnus', x, 37), at(chair, x, requested ? 72 : roomy ? 81 : 85.5, 180)]
+  if (requested) {
+    // Fixed bay. Keep the headboard at the east face and allow 1 cm at
+    // the return. The chair bases tuck 35 cm under the desk at low arm height.
+    const [left, top, right, bottom] = rects('master')[0]
+    return [
+      ...station(79, 'regular'),
+      ...station(231, 'small'),
+      at('malm165', right - left - 210 / 2, bottom - top - 1 - 165 / 2, 270),
+      at('pax46', 46 / 2, 344, 90),
+      at('cabinet', 19.5, 182.5, 90, {
+        color: '#776150',
+        url: 'https://www.ikea.com/my/en/p/lanesund-glass-door-cabinet-grey-brown-60466557/',
+      }),
+      ...other,
+    ]
+  }
   const store = { hidden: true, parked: true }
   return [
     ...(!solo ? station(79, 'regular') : []),

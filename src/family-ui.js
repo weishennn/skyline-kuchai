@@ -1,0 +1,259 @@
+import { familyAPI, familyConnection, familyPlan, familySync } from './cloud.js'
+
+const lastKey = 'skyline-kuchai-last-family'
+const labels = {
+  connecting: ['Connecting', 'Opening the family layout…'],
+  saving: ['Saving…', 'Saving changes for everyone…'],
+  saved: ['Family · Saved', 'Everyone with this link can edit.'],
+  waiting: ['New edits', 'Finish editing to see the new layout.'],
+  conflict: ['Review edits', 'Someone else saved changes first.'],
+  offline: ['Offline', 'Waiting to reconnect. Retrying automatically.'],
+  invalid: ['Check link', 'Open the original family link to sync.'],
+  rejected: ['Check layout', 'This edit could not sync. Undo or reduce the layout size.'],
+}
+const time = (stamp) =>
+  new Date(stamp).toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+const button = () => document.querySelector('header [data-a="save"]')
+const fragment = () => location.hash
+export function workspace(offline) {
+  if (offline || location.protocol === 'file:') return {}
+  const url = new URL(location.href)
+  let last
+  try {
+    const prev = localStorage.getItem(lastKey)
+    if (prev) last = familyConnection(new URL('#family=' + prev, url))
+  } catch {}
+  if (!url.hash && !url.searchParams.has('project') && last && !url.searchParams.has('preview')) {
+    url.hash = 'family=' + last.key
+    window.history.replaceState(null, '', url)
+  }
+  const connection = familyConnection(location.href)
+  const old = fragment()
+  window.addEventListener('hashchange', () => {
+    if (fragment() !== old) location.reload()
+  })
+  return { connection, last }
+}
+
+export function connectFamily({
+  connection,
+  initial,
+  storeKey,
+  apply,
+  available,
+  showDialog,
+  toast,
+  menu,
+  primary,
+  esc,
+  dialog,
+  refreshMenu,
+}) {
+  let message,
+    local = true
+  const controller = familySync({
+    request: familyAPI(connection),
+    initial,
+    available,
+    apply,
+    cache(record) {
+      try {
+        const old = JSON.parse(localStorage.getItem(storeKey))
+        // A second tab polling the server cannot clear this tab's offline draft.
+        if (!record.mutation && old?.mutation && old.mutation !== ownDraft) return
+        if (!record.mutation && old?.base > record.base) return
+        localStorage.setItem(storeKey, JSON.stringify(record))
+        ownDraft = record.mutation
+        local = true
+      } catch {
+        local = false
+      }
+    },
+    status({ phase, base, updated, pending }) {
+      const previous = message
+      const [short, long] = labels[phase]
+      const el = button()
+      const changed = el.dataset.phase !== phase
+      el.dataset.phase = phase
+      el.title = short + ' · ' + long
+      el.setAttribute('aria-label', short + ' · Family sharing and history')
+      el.querySelector('span').textContent = short
+      const phone = document.querySelector('#phoneSync')
+      phone.textContent = short
+      phone.classList.toggle('warn', !['connecting', 'saving', 'saved'].includes(phase))
+      message =
+        '<div class="family-status"><b>' +
+        short +
+        '</b><p>' +
+        long +
+        '</p>' +
+        (base ? '<small>Version ' + base + ' · ' + esc(time(updated)) + '</small>' : '') +
+        (pending && phase !== 'saving'
+          ? '<p>' +
+            (local ? 'Your changes are on this device only.' : 'Keep this tab open until it syncs.') +
+            '</p>'
+          : '') +
+        '</div>'
+      if (phase === 'saved') {
+        try {
+          localStorage.setItem(lastKey, connection.key)
+        } catch {}
+      }
+      if (changed && ['conflict', 'offline', 'invalid', 'rejected'].includes(phase)) toast(long)
+      if (message !== previous) refreshMenu()
+    },
+  })
+  let ownDraft = initial?.mutation
+  function display() {
+    const pending = controller.phase === 'conflict'
+    return (
+      (message || '') +
+      (pending ? menu('reviewEdits', 'TriangleAlert', 'Review both versions') : '') +
+      (['offline', 'waiting', 'rejected'].includes(controller.phase)
+        ? menu(
+            'retrySync',
+            'RefreshCcw',
+            controller.phase === 'waiting' ? 'Load latest family layout' : 'Sync now',
+          )
+        : '') +
+      menu('shareFamily', 'Link2', 'Copy family link') +
+      menu('versions', 'RotateCcw', 'Version history') +
+      '<hr>'
+    )
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(connection.url)
+      toast('Link copied · Anyone with it can edit')
+    } catch {
+      showDialog(
+        'Family link',
+        '<p>Anyone with this link can edit. Copy the full link below.</p><input readonly id="shareURL" value="' +
+          esc(connection.url) +
+          '">',
+      )
+      dialog.querySelector('input').select()
+    }
+  }
+  const pause = () => controller.pending || controller.phase === 'waiting'
+  async function versions() {
+    if (controller.phase === 'conflict') return review()
+    if (pause()) return toast('Finish editing and wait for sync first')
+    showDialog('Version history', '<p data-loading>Getting the latest versions…</p>')
+    try {
+      const rows = await controller.versions()
+      if (!dialog.open || !dialog.querySelector('[data-loading]')) return
+      showDialog(
+        'Version history',
+        '<p>The last 25 saved layouts are kept. Restoring a layout creates another version for everyone.</p>' +
+          (rows.length
+            ? rows
+                .map(({ revision, updated }) =>
+                  menu(
+                    'restoreVersion:' + revision,
+                    'RotateCcw',
+                    'v' + revision + ' · ' + time(updated),
+                    revision === controller.revision,
+                  ),
+                )
+                .join('')
+            : '<p>No changes yet.</p>'),
+      )
+    } catch {
+      if (dialog.open && dialog.querySelector('[data-loading]'))
+        showDialog('Version history', '<p>Reconnect to see the saved versions.</p>')
+    }
+  }
+  function review() {
+    showDialog(
+      'Two layouts to review',
+      '<p>Your edit is still on this device. A family member has saved a newer version since you started editing.</p><p>Using theirs discards your unsynced edit. Saving yours keeps theirs in version history.</p>' +
+        primary('chooseFamily', 'RefreshCcw', 'Use family layout') +
+        primary('chooseMine', 'Save', 'Save my version for everyone', true),
+    )
+  }
+  async function restore(id) {
+    if (pause()) return toast('Wait for the current edits to sync')
+    if (+id === controller.revision) {
+      dialog.close()
+      return
+    }
+    showDialog(
+      'Restore version ' + Number(id) + '?',
+      '<p>This will change the layout for everyone. Your current version stays in history.</p>' +
+        primary('confirmVersion:' + Number(id), 'RotateCcw', 'Restore for everyone') +
+        primary('close', 'X', 'Cancel', true),
+    )
+  }
+  async function confirm(id) {
+    if (pause()) return
+    const confirm = dialog.querySelector('[data-a^="confirmVersion:"]')
+    if (!confirm || confirm.disabled) return
+    confirm.disabled = true
+    try {
+      const selected = await controller.version(+id)
+      if (!dialog.open || !confirm.isConnected || pause()) return
+      dialog.close()
+      apply(selected, true)
+      controller.edit(selected)
+      await controller.sync()
+    } catch {
+      if (dialog.open && confirm.isConnected)
+        showDialog('Version unavailable', '<p>Check your connection and reopen version history.</p>')
+    }
+  }
+  function action(name, id) {
+    switch (name) {
+      case 'shareFamily':
+        copy()
+        break
+      case 'retrySync':
+        if (controller.phase === 'waiting') controller.acceptWaiting()
+        controller.sync()
+        break
+      case 'versions':
+        versions()
+        break
+      case 'restoreVersion':
+        restore(id)
+        break
+      case 'confirmVersion':
+        confirm(id)
+        break
+      case 'reviewEdits':
+        review()
+        break
+      case 'chooseFamily':
+      case 'chooseMine':
+        dialog.close()
+        controller.resolve(name === 'chooseMine')
+        break
+      default:
+        return false
+    }
+    return true
+  }
+  const flush = () => {
+    if (controller.pending) controller.sync()
+  }
+  const check = () => {
+    if (!document.hidden) controller.sync()
+  }
+  window.addEventListener('online', check)
+  window.addEventListener('focus', check)
+  document.addEventListener('visibilitychange', () => (document.hidden ? flush() : check()))
+  window.addEventListener('pagehide', flush)
+  setInterval(check, 6000)
+  return {
+    action,
+    display,
+    start: controller.sync,
+    save: (snapshot) => controller.edit(familyPlan(snapshot)),
+  }
+}

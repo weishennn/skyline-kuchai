@@ -893,6 +893,20 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         return draw(160, 80, out)
       }
       case 'chair':
+        if (i.key === 'duov3')
+          return draw(
+            65.5,
+            65.5,
+            oval(0, 0, 32.75, 32.75, '#21232820', line) +
+              rect(0, 0, 50, 49, c, 8, ink) +
+              rect(0, 3, 30, 40, '#15171c', 6, line) +
+              rect(0, -22, 53, 11, '#303138', 5, ink) +
+              rect(0, -26, 24, 12, c, 5, ink) +
+              rect(-28, 0, 7, 41, '#414247', 3, ink) +
+              rect(28, 0, 7, 41, '#414247', 3, ink) +
+              shape('M-5 -26H-2L-4 -23', 'none', '#c04146') +
+              shape('M-1 -26H5', 'none', highlight),
+          )
         return draw(
           70,
           70,

@@ -800,3 +800,70 @@
     padding-block: 2px 5px;
   }
 }
+
+/* Keep the save state readable even with the narrow phone toolbar. */
+.actions [data-a='save'] {
+  position: relative;
+}
+.actions [data-a='save'][data-phase]::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: -2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #65c68d;
+  border: 2px solid white;
+}
+.actions [data-a='save'][data-phase='local']::after {
+  display: none;
+}
+.actions [data-a='save']:is([data-phase='saving'], [data-phase='connecting'])::after {
+  background: #eec368;
+}
+.actions
+  [data-a='save']:is(
+    [data-phase='offline'],
+    [data-phase='conflict'],
+    [data-phase='rejected'],
+    [data-phase='invalid'],
+    [data-phase='waiting']
+  )::after {
+  background: #fa824e;
+}
+.family-status {
+  padding: 10px 12px 12px;
+  border-radius: 9px;
+  background: #f5f3ef;
+  font-size: 13px;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+.family-status p {
+  font-size: 12px;
+  max-width: 210px;
+  margin: 3px 0;
+  color: #5d564f;
+}
+.family-status small {
+  color: #74695d;
+}
+#shareURL {
+  width: 100%;
+}
+#phoneSync {
+  display: none;
+}
+@media (max-width: 900px) {
+  .brand:has(#phoneSync:not(:empty)) small:first-child {
+    display: none;
+  }
+  #phoneSync:not(:empty) {
+    display: block;
+    color: #347754;
+  }
+  #phoneSync.warn {
+    color: #ab451b;
+  }
+}

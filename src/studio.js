@@ -304,7 +304,7 @@ function magnus(g, c, decor) {
   }
 }
 
-function titan(g, c, small) {
+function casterBase(g) {
   // Twin-wheel castors on a five-spoke tapered spider. The envelope used by
   // the planner includes the swivel clearance, not just the upholstered seat.
   disc(g, black, 0, 15.2, 0, 5.3, 12)
@@ -321,6 +321,140 @@ function titan(g, c, small) {
       disc(leg, gunmetal, s * 3, 3.6, 31.25, 2.35, 0.18).rotation.z = pi / 2
     }
   }
+}
+
+// Duo V3 at the lowest setting. Chair measurements come from the maker's
+// diagram. The back profile, stitching and fittings are visual approximations.
+function duoV3(g, color) {
+  const base = group(g)
+  base.scale.set(65.5 / 70, 6 / 7.2, 65.5 / 70)
+  casterBase(base)
+  const trim = finish('duo-leather' + color, { color, roughness: 0.58 })
+  const fabric = finish('duo-mesh', { color: '#16181b', roughness: 0.92 })
+  box(g, iron, 0, 32, 0, 24, 5, 23, 1.2)
+  rod(g, iron, [-9, 32, 3], [-24, 30, 6], 0.8)
+  box(g, black, -25, 29.8, 6, 5, 2.6, 4, 1)
+  box(g, trim, 0, 37.2, 1, 50, 8.4, 49, 4)
+  box(g, fabric, 0, 40, 3, 30, 4, 44, 1.95)
+  // Extrude a continuous upholstered shell with two open shoulder slots.
+  const shell = group(g, 0, 39.33, -25)
+  shell.rotation.x = -0.089
+  const outline = new T.Shape()
+  outline.moveTo(-20, 1)
+  outline.lineTo(20, 1)
+  outline.bezierCurveTo(26, 5, 21, 22, 25.9, 42)
+  outline.bezierCurveTo(27, 49, 18, 50, 13, 66)
+  outline.quadraticCurveTo(12, 71.7, 5, 71.7)
+  outline.lineTo(-5, 71.7)
+  outline.quadraticCurveTo(-12, 71.7, -13, 66)
+  outline.bezierCurveTo(-18, 50, -27, 49, -25.9, 42)
+  outline.bezierCurveTo(-21, 22, -26, 5, -20, 1)
+  for (const s of signs) {
+    const slot = new T.Path()
+    slot.moveTo(s * 2, 51)
+    slot.lineTo(s * 7, 51)
+    slot.lineTo(s * 13, 45)
+    slot.lineTo(s * 11.5, 42.7)
+    slot.lineTo(s * 2, 49)
+    slot.closePath()
+    outline.holes.push(slot)
+  }
+  mesh(
+    shell,
+    new T.ExtrudeGeometry(outline, {
+      depth: 5.7,
+      bevelThickness: 0.8,
+      bevelSize: 0.74,
+      bevelSegments: 3,
+      curveSegments: 12,
+    }),
+    trim,
+    0,
+    0,
+    0,
+  )
+  box(shell, fabric, 0, 21, 6.4, 27, 41, 4.8, 2.35)
+  box(shell, trim, 0, 61, 7.5, 23.5, 18.5, 8.8, 4.3)
+  for (const s of signs) {
+    const bolster = oval(shell, trim, s * 18.2, 24, 6.7, 10.2, 43, 10)
+    bolster.rotation.z = -s * 0.1
+    for (const z of [-0.65, 6.35]) {
+      tube(
+        shell,
+        gunmetal,
+        [
+          [2 * s, 51, z],
+          [7 * s, 51, z],
+          [13 * s, 45, z],
+          [11.5 * s, 42.7, z],
+          [2 * s, 49, z],
+          [2 * s, 51, z],
+        ],
+        0.68,
+        32,
+      )
+    }
+    tube(
+      shell,
+      '#48494b',
+      [
+        [15 * s, 2, 7.9],
+        [13.8 * s, 25, 9.1],
+        [14 * s, 43, 8],
+        [9 * s, 52, 6.8],
+      ],
+      0.23,
+    )
+    tube(
+      shell,
+      '#424349',
+      [
+        [19 * s, 3, -0.75],
+        [17 * s, 28, -0.86],
+        [23 * s, 44, -0.84],
+        [14 * s, 55, -0.82],
+        [9 * s, 69, -0.77],
+      ],
+      0.19,
+    )
+    oval(g, trim, 19 * s, 40.7, 1, 11, 4.5, 44)
+    // Fixed, padded loop arms are 41 cm long. Top of the pad is at 62 cm.
+    const x = 28 * s
+    tube(
+      g,
+      iron,
+      [
+        [23 * s, 43, -17],
+        [x, 55, -17],
+        [x, 56, 16],
+        [x, 40, 11],
+        [23 * s, 37, 5],
+      ],
+      2.15,
+      24,
+    )
+    box(g, iron, x, 57.2, 0, 6.6, 4, 40, 1.9)
+    box(g, trim, x, 59.4, 0, 7, 5.2, 41, 2.55)
+    disc(g, gunmetal, 25 * s, 38, 5, 2.3, 0.9).rotation.z = pi / 2
+  }
+  const thread = painted(
+    'duo-monogram',
+    256,
+    72,
+    (ctx, w, h) => {
+      ctx.font = 'italic 800 38px sans-serif'
+      ctx.fillStyle = '#c24045'
+      ctx.fillText('T', 10, 49)
+      ctx.fillStyle = '#eceae1'
+      ctx.fillText('TRACING', 35, 49)
+    },
+    { transparent: true, depthWrite: false },
+  )
+  graphic(shell, thread, 0, 63.2, 12.05, 14, 3.9)
+}
+
+function titan(g, c, small) {
+  casterBase(g)
   box(g, iron, 0, 38, 0, 25, 7, 26, 2)
   const seat = group(g)
   if (small) seat.scale.x = 0.955
@@ -716,7 +850,7 @@ function display(g, c, decor, hung, w) {
 }
 
 export function studioFurniture(g, i, decor = true) {
-  const key = i.form === 'chair' ? (i.key === 'small' ? 'small' : 'regular') : i.key
+  const key = i.key
   const defaults = {
     magnus: [150, 70, 74],
     collectors: [180, 18, 23],
@@ -724,6 +858,8 @@ export function studioFurniture(g, i, decor = true) {
     showcase: [Math.max(34, i.w), 26, 52],
     cabinet: [121, 37, 152],
     pax: [200, 66, 236.4],
+    pax46: [200, 66, 236.4],
+    duov3: [65.5, 65.5, 112],
     slimpax: [200, 66, 236.4],
     small: [70, 70, 132],
     regular: [70, 70, 132],
@@ -737,11 +873,15 @@ export function studioFurniture(g, i, decor = true) {
       case 'magnus':
         magnus(p, i.color, decor)
         break
+      case 'duov3':
+        duoV3(p, i.color)
+        break
       case 'small':
       case 'regular':
         titan(p, i.color, key === 'small')
         break
       case 'pax':
+      case 'pax46':
       case 'slimpax':
         pax(p, i.color)
         break

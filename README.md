@@ -2,7 +2,15 @@
 
 [Open the apartment planner](https://weishennn.github.io/skyline-kuchai/)
 
-A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The site runs from a single self-contained `index.html`. Open that file for an offline copy. Layouts autosave in the current browser on the current site. Download a JSON layout before resetting the browser or moving to another device.
+A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The site runs from a single self-contained `index.html`. Open that file for an offline copy.
+
+## Sharing one home
+
+Open the full family link on each phone or computer. The save menu has **Copy family link** and **Version history**. Anyone with the link can view and edit this home, so share it directly with your family. **Family · Saved** confirms that the layout is on the server. Releasing a valid drag, applying edits, changing presets, undoing or storing furniture triggers an automatic save. You do not have to export a file.
+
+The link is remembered on the device after a successful sync. Other active screens check every six seconds and when the page returns to the foreground. Finish a drag, close the details panel or leave Walk to see remote changes. Offline changes are queued in browser storage when available. If someone else edited the same version, choose which plan to keep. Restoring one of the last 25 versions creates a new shared version. Supported product links retain their path and numeric variant. Camera position and temporary previews stay on each device.
+
+The public demo, direct offline copies and the [local-only workspace](https://weishennn.github.io/skyline-kuchai/?project=local) save to that browser. The private editing link is kept out of this repository. The separate Sites Worker stores revisions in D1 and checks the shared link on every read and write. No GitHub account is needed to edit a shared plan.
 
 ## Master bedroom and whole-home finishes
 
@@ -10,17 +18,20 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 | Walk preview | Master bedroom | Clearance in the starting layout |
 | --- | --- | --- |
+| [MALM 165](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=malm165&clean=1) | Two 150 × 70 cm MAGNUS Pro desks, Regular and Small TITAN chairs, 165 × 210 cm bed, 200 × 46 × 236 cm wardrobe and one 121 × 37 × 152 cm LANESUND | 54 cm past the wardrobe, 62 cm past LANESUND, 47 cm behind tucked chairs. Pulling both chairs out 30 cm leaves only 17 cm. |
 | [Twin studio](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=twin&clean=1) | Two 150 × 70 cm MAGNUS Pro desks, Regular and Small TITAN chairs, MALM, PAX and one LANESUND | The 34 cm aisle blocks the 44 cm walker. A 21.5 cm chair tuck leaves 3.5 cm behind each base. |
 | [Solo studio](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=solo&clean=1) | One MAGNUS Pro with a Regular chair and two LANESUND cabinets | The same tight aisle and chair clearance remain. |
 | [Twin · Queen](https://weishennn.github.io/skyline-kuchai/?room=master&walk=master&preview=roomy&clean=1) | Both stations, a 156 × 205 cm queen frame and a custom 40 cm deep sliding wardrobe. MALM and PAX are in Storage. | The foot gap is 63.5 cm. Both chairs tuck 26 cm under the desks, leaving 47 cm to walk behind them. With the chairs in use this passage can close. |
 
 Two [MAGNUS Pro Regular desks](https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf) need at least 300 cm along the window. The model leaves 4 cm at each end and 2 cm between them. The furnished scan suggests only 287 cm of lined width. Check the actual finished wall before ordering. The overhead cases, window shelf, pegboards, accessories and lighting are illustrative. Verify mounting and clearance on site.
 
-All three studios keep the other rooms furnished. Bedroom 2 uses a 48 × 51 cm desk chair. The studio has its own autosave. Walk previews restore the editor on exit. To open a previously saved furnished design, use the Save layout menu.
+MALM 165 uses requested centimetres for the **outer** frame and wardrobe. The listed 70⅞ × 78¾ inch mattress measures 180 × 200 cm and would be wider than that frame. The [Malaysian PAX / MEHAMN](https://www.ikea.com/my/en/p/pax-mehamn-wardrobe-with-sliding-doors-dark-grey-black-double-sided-walnut-s39630588/) is 66 cm deep. Select the wardrobe to compare it with the requested 46 cm depth. The 66 cm option leaves only 34 cm at the bed foot.
+
+The middle room in this preset has a queen, 160 × 80 cm desk, shallow cupboard and a [TTRacing Duo V3 Black](https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726), listed at RM399 before shipping. The 65.5 cm base has 33.25 cm pull-back before the cupboard. Low arm and seat positions are assumed. Earlier studio options use a 48 × 51 cm desk chair. [Open the previous studio](https://weishennn.github.io/skyline-kuchai/?project=studio) to see its local autosave. Walk previews restore the editor on exit.
 
 ## Earlier furnished home
 
-[See the earlier apartment](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. The furnished planner saves separately from the earlier version. If you had a design in this browser, use **Save layout → Open earlier design** to access it. Choose **Open studio design** from the same menu to return to the latest version.
+[See the earlier apartment](https://weishennn.github.io/skyline-kuchai/?project=furnished&room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. The furnished planner saves separately from the earlier version. The save menu lists earlier browser designs and a shortcut back to the family layout after you join.
 
 | Room | Starting furniture | Space to check |
 | --- | --- | --- |
@@ -54,9 +65,9 @@ The model uses a 160 cm eye height and a 44 cm wide walker. Walls, windows and v
 
 Open the same site in portrait or landscape. In portrait, swipe across the furniture strip and tap a piece to edit it. Drag the handle up for the full list or down for more drawing space. Tap the chevron to expand or collapse the panel. In landscape the list moves to the side. The expand icon hides it.
 
-Pinch around a point to zoom and move two fingers together to pan. Tap **Move** for the placement controls. Use the arrows to adjust the position along the plan axes and tap **1 cm** to switch to **5 cm**. Red positions cannot be saved. Choose **Place** to finish or **Store** to set the piece aside.
+Pinch around a point to zoom and move two fingers together to pan. Tap **Move** for the placement controls. Use the arrows to adjust the position along the plan axes and tap **1 cm** to switch to **5 cm**. Red previews can be rotated freely. Drop to save a valid position or use **Store** to set the piece aside.
 
-In Walk, move with the left joystick and swipe elsewhere to look around. Tap the map icon to see your position. To bring an existing layout to another device, use **Save layout → Download layout** and then **Open layout file** on the other device.
+In Walk, move with the left joystick and swipe elsewhere to look around. Tap the map icon to see your position. Open the family link on another device to continue with the shared plan.
 
 ## Controls
 
@@ -83,7 +94,7 @@ A TV centred on top of the console moves with it. You can move the screen separa
 | Ctrl or ⌘ + Shift + Z | Redo |
 | Escape | Cancel placement or clear measurement and selection |
 
-Add furniture accepts a product URL and dimensions from a listing. Paste the chosen variant’s size in width × depth × height order. The parser recognises mm, cm and m, including sizes embedded in a product slug. Confirm the order and outer dimensions. The planner stores links locally and makes no requests to the shop.
+Add furniture accepts a product URL and dimensions from a listing. Paste the chosen variant’s size in width × depth × height order. The parser recognises mm, cm and m, including sizes embedded in a product slug. Confirm the order and outer dimensions. The planner makes no requests to the shop. Shared versions retain HTTPS product paths from IKEA, Shopee Malaysia, TTRacing Malaysia and Secretlab.
 
 ## Scale and limits
 
