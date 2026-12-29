@@ -336,6 +336,14 @@
     gap: 2px;
     padding: 3px;
   }
+  #turns {
+    top: 65px;
+  }
+  @media (max-height: 720px) {
+    .placing.tap-place #turns {
+      display: none;
+    }
+  }
   #nudges em {
     margin: 0 4px;
   }

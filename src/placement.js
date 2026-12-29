@@ -1,4 +1,16 @@
-import { bounds, rects, box, size, fitInside, contained, problems, masterFit, round } from './plan.js'
+import {
+  bounds,
+  rects,
+  box,
+  size,
+  fitInside,
+  contained,
+  problems,
+  masterFit,
+  round,
+  gifts,
+  make,
+} from './plan.js'
 
 // A television resting centrally on the console moves with it. The screen
 // can still be selected separately and moved to a different position.
@@ -52,7 +64,7 @@ export function violation(item, items) {
 
 export function masterGap(items, pose) {
   const left = items.find((i) => i.room === 'master' && i.key === 'pax' && !i.hidden)
-  const bed = items.find((i) => i.room === 'master' && i.key === 'malm' && !i.hidden)
+  const bed = items.find((i) => i.room === 'master' && i.form === 'bed' && !i.hidden)
   if (!left || !bed) return null
   const [, z, right, end] = box(left),
     [x, top, , bottom] = box(bed)
@@ -82,19 +94,19 @@ export function noRoom(i, items) {
       ' cm short.'
     )
   const [w, d] = size(i)
-  if (!fitInside(i))
-    return 'The ' + w + ' × ' + d + ' cm footprint does not fit inside these walls at this angle.'
-  return 'No clear position found at this angle. Try another room or move a piece first.'
+  if (!fitInside(i) && !fitInside({ ...i, r: (i.r + 90) % 360 }))
+    return w + ' × ' + d + ' cm is too large for this room. Try Store.'
+  return 'No clear spot found. Try Store.'
 }
 
 // Find a free position with the declared size and orientation. Include flush
 // placement against walls and furniture as well as a 5 cm search grid.
-export function findPlace(i, items) {
+export function findPlace(i, items, near) {
   if (i.y + i.h > 270 || !fitInside(i)) return null
   const [l, t, r, b] = bounds(i.room),
     [w, d] = size(i)
-  const x0 = (l + r) / 2,
-    z0 = (t + b) / 2
+  const x0 = near?.x ?? (l + r) / 2,
+    z0 = near?.z ?? (t + b) / 2
   const others = items.filter((j) => j.id !== i.id && !j.hidden && j.room === i.room)
   const xs = new Set([x0]),
     zs = new Set([z0])
@@ -130,6 +142,80 @@ export function findPlace(i, items) {
   return best
 }
 
+// Prefer the original bed bay after a removal, including its headboard
+// direction. Only the proposed item can change, never the walls or neighbours.
+export function suggestPlacement(piece, items, { auto = true, near } = {}) {
+  const i = { ...piece, hidden: false, parked: false }
+  if (i.form === 'bed' && i.room === 'master' && !near) {
+    const [, , right, bottom] = rects('master')[0]
+    if (auto) i.r = 270
+    const [w, d] = size(i)
+    near = { x: right - w / 2, z: bottom - d / 2 - 1 }
+  }
+  for (const turn of auto ? [0, 90, 180, 270] : [0]) {
+    const pose = findPlace({ ...i, r: (i.r + turn) % 360 }, items, near)
+    if (pose) return pose
+  }
+  return null
+}
+
+// Swap only the selected bed. Reuse its matching stored counterpart when
+// possible, retaining any custom finish and avoiding a new copy on every swap.
+export function bedSwap(bed, items) {
+  const replacement = make(bed.key === 'malm' ? 'queen' : 'malm', bed.room, bed.x, bed.z, bed.r, {
+    color: bed.color,
+  })
+  const saved = items.find(
+    (i) =>
+      i.key === replacement.key &&
+      i.parked &&
+      i.room === bed.room &&
+      i.w === replacement.w &&
+      i.d === replacement.d &&
+      i.h === replacement.h &&
+      !i.y,
+  )
+  const next = saved || replacement
+  const proposal = { ...next, hidden: false, parked: false, r: bed.r, x: bed.x, z: bed.z, id: bed.id }
+  const [x, z, r, b] = box(bed)
+  const [a, t, u, v] = rects(bed.room)[0]
+  const [w, d] = size(proposal)
+  const near = {
+    x: bed.r === 90 || (bed.r % 180 === 0 && x - a < u - r) ? x + w / 2 : r - w / 2,
+    z: bed.r === 0 || (bed.r % 180 !== 0 && z - t < v - b) ? z + d / 2 : b - d / 2,
+  }
+  const fit = suggestPlacement(proposal, items, { near })
+  return { next, proposal, fit }
+}
+
+export function replaceBed(bed, next, pose, items) {
+  stash(bed)
+  if (!items.includes(next)) items.push(next)
+  Object.assign(next, pose, { id: next.id })
+}
+
+// A draft can replace an existing piece or represent a new, unsaved item.
+// Draw it last so an overlap remains visible in the flat plan.
+export function previewItems(items, trial) {
+  if (!trial) return items
+  const changed = [trial.item, trial.screen].filter(Boolean)
+  const rest = items.filter((i) => !changed.some((j) => j.id === i.id))
+  return trial.storing ? rest : [...rest, ...changed]
+}
+
+// Upgrade older plans once. Keep user pieces first so any conflict parks
+// only the new screen. A version 4 deletion or a cleared bath stays cleared.
+export function withScreens(items, version) {
+  if (version >= 4) return items
+  const extra = gifts().filter(
+    (panel) =>
+      panel.key === 'glass' &&
+      items.some((i) => i.room === panel.room && i.key === 'shower' && !i.hidden) &&
+      !items.some((i) => i.room === panel.room && i.key === panel.key),
+  )
+  return [...items, ...extra]
+}
+
 // Legacy layouts may contain pieces through a wall. Preserve those entries
 // for the owner to edit, but exclude them from the rendered apartment.
 export function safeItems(list) {
@@ -146,7 +232,7 @@ export function safeItems(list) {
 export function trialPose(piece, x, z, room, items, snap = true) {
   const i = { ...piece, room, hidden: false, parked: false }
   const [w, d] = size(i)
-  const xy = fitInside(i, round(x), round(z))
+  const xy = fitInside(i, x === piece.x ? x : round(x), z === piece.z ? z : round(z))
   if (!xy)
     return { item: { ...i, x: round(x), z: round(z) }, reason: 'Too large for this room at this angle' }
   ;[i.x, i.z] = xy
@@ -190,11 +276,7 @@ export function returnPose(i, room, items) {
     }
   }
   if (room === i.room && !violation(candidate, items)) return candidate
-  for (const r of [i.r, (i.r + 90) % 360, (i.r + 180) % 360, (i.r + 270) % 360]) {
-    const p = findPlace({ ...candidate, r }, items)
-    if (p) return p
-  }
-  return null
+  return suggestPlacement(candidate, items)
 }
 
 // Measure from each side of the footprint, using the closest overlapping

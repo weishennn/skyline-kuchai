@@ -90,10 +90,13 @@ import {
   clearances,
   stash,
   findPlace,
+  suggestPlacement,
+  withScreens,
+  bedSwap,
+  replaceBed,
   violation,
   safeItems,
   masterGap,
-  noRoom,
 } from './placement.js'
 import { createTour } from './tour.js'
 import { createView } from './view.js'
@@ -271,14 +274,14 @@ const all = () => state.room === 'all'
 const here = () => state.items.filter((i) => all() || i.room === state.room)
 const selected = () => state.items.find((i) => i.id === state.selected)
 const snapshot = () =>
-  JSON.stringify({ version: 3, layout: state.layout, items: state.items, dirty: state.dirty })
+  JSON.stringify({ version: 4, layout: state.layout, items: state.items, dirty: state.dirty })
 function restore(data) {
   const parsed = JSON.parse(data),
     { items, layout, version } = parsed
   if (
-    ![1, 2, 3].includes(version) ||
+    ![1, 2, 3, 4].includes(version) ||
     !Array.isArray(items) ||
-    items.length > 300 ||
+    items.length > 302 ||
     !Object.keys(layouts).includes(layout)
   )
     throw Error('Invalid file')
@@ -312,7 +315,7 @@ function restore(data) {
     layout === 'plan' &&
     !parsed.dirty &&
     valid.some((i) => i.room === 'master' && i.key === 'desk' && i.x === 250 && i.z === 95)
-  state.items = original ? preset(layout) : safeItems(valid)
+  state.items = original ? preset(layout) : safeItems(withScreens(valid, version))
   state.dirty = !!parsed.dirty
   state.layout = layout
   state.selected = null
@@ -479,13 +482,15 @@ function title(i) {
 }
 const dims = (i) => [i.w, i.d, i.h].map(round).join(' × ') + ' cm'
 const brief = (i) =>
-  i.form === 'desk'
-    ? i.w + ' × ' + i.d + ' cm'
-    : i.form === 'bed' && i.key === 'malm' && i.w === 195 && i.d === 210
-      ? '180 × 200 cm mattress'
-      : i.form === 'chair'
-        ? 'Secretlab · Stealth'
-        : dims(i)
+  i.key === 'glass' && i.gift
+    ? 'Developer inclusion unconfirmed'
+    : i.form === 'desk'
+      ? i.w + ' × ' + i.d + ' cm'
+      : i.form === 'bed' && i.key === 'malm' && i.w === 195 && i.d === 210
+        ? '180 × 200 cm mattress'
+        : i.form === 'chair'
+          ? 'Secretlab · Stealth'
+          : dims(i)
 function itemRow(i) {
   return (
     '<div class="row ' +
@@ -495,13 +500,15 @@ function itemRow(i) {
     '">' +
     imageFor(i) +
     '<span class="phone-size">' +
-    (all() || i.parked
-      ? esc(roomName(i.room))
-      : i.form === 'chair'
-        ? i.key === 'small'
-          ? 'Small'
-          : 'Regular'
-        : i.w + ' × ' + i.d + ' cm') +
+    (i.key === 'glass' && i.gift
+      ? 'To confirm'
+      : all() || i.parked
+        ? esc(roomName(i.room))
+        : i.form === 'chair'
+          ? i.key === 'small'
+            ? 'Small'
+            : 'Regular'
+          : i.w + ' × ' + i.d + ' cm') +
     '</span>' +
     '<span class="copy"><strong>' +
     title(i) +
@@ -626,7 +633,7 @@ function ui() {
   const issues = problems(here())
   const n = issues.length
   const showMaster = all() || state.room === 'master'
-  const single = showMaster && state.layout === 'plan'
+  const single = showMaster && state.layout === 'plan' && !state.dirty
   const { width, needed, shortfall } = masterFit()
   const gap = showMaster ? masterGap(state.items) : null
   const narrow = gap !== null && gap < 44
@@ -704,7 +711,7 @@ function ui() {
     (storage
       ? '<div class="store-copy">Choose Place, then drag or tap a spot in ' +
         (all() ? 'any room' : esc(roomName(state.room))) +
-        '. Rotate if needed and press Place to finish.</div>'
+        '. Release in a clear spot to save. Rotate to try a different angle.</div>'
       : '<div class="line-actions"><button data-a="info">' +
         icon('Ruler') +
         roomSize +
@@ -769,7 +776,7 @@ function ui() {
       ? '<button class="full-home" data-a="preset:home">' + icon('House') + 'View furnished home</button>'
       : '') +
     (isgift && list.length
-      ? '<div class="note">Red markers follow the show-unit stickers. Fixture sizes and accessory groupings are estimates.</div>'
+      ? '<div class="note">Red markers follow the show-unit stickers. Amber marks shower glass awaiting developer confirmation. Fixture sizes are estimates.</div>'
       : '') +
     '</div>' +
     '<div class="aside-foot"><button class="fit ' +
@@ -852,6 +859,18 @@ function detail(i) {
     btn('rotate', 'RotateCw', 'Rotate') +
     btn('duplicate', 'Copy', 'Duplicate') +
     '</div>' +
+    '<div class="gap-card live-preview"></div>' +
+    (i.room === 'master' && !i.hidden && ['malm', 'queen'].includes(i.key)
+      ? primary(
+          'swapBed',
+          'RotateCw',
+          i.key === 'malm' ? 'Swap to Queen · 156 × 205 cm' : 'Swap to MALM · 195 × 210 cm',
+          true,
+        )
+      : '') +
+    (i.key === 'glass'
+      ? '<div class="note">Estimated fixed glass panel. The depth includes the brackets. Confirm supply and dimensions with the developer.</div>'
+      : '') +
     (supportedScreen(i, state.items)
       ? '<div class="note">The TV moves with this cabinet. You can move the TV separately or retrieve it from Storage after putting the cabinet away.</div>'
       : '') +
@@ -884,7 +903,9 @@ function detail(i) {
       : '') +
     '<label class="flex" style="margin-top:15px"><input name="gift" type="checkbox" style="width:auto;margin:0;accent-color:var(--accent)" ' +
     (i.gift ? 'checked' : '') +
-    '>Included by developer</label>' +
+    (i.key === 'glass'
+      ? '>Possible developer gift · Unconfirmed</label>'
+      : '>Included by developer</label>') +
     '<button type="submit" class="primary">Apply changes</button></form>' +
     (issue
       ? '<button class="fit" data-a="fit">' +
@@ -924,9 +945,9 @@ function detail(i) {
       return
     }
     const candidate = i.room !== dest ? findPlace(changed, state.items) : changed
-    const issue = candidate ? violation(candidate, state.items) : noRoom(changed, state.items)
-    if (issue) {
-      toast('Changes blocked · ' + issue)
+    if (!candidate || violation(candidate, state.items)) {
+      if (!all() && dest !== state.room) changeRoom(dest)
+      mover.begin(i, { proposal: changed })
       return
     }
     const switched = i.room !== dest
@@ -949,11 +970,11 @@ function showDialog(title, body) {
 function sourceInfo() {
   showDialog(
     'Measurements & sources',
-    '<h3>Skyline Kuchai · Type C</h3><p>920 sq ft is the stated unit area. The planning model follows the 9.30 × 10.50 m dimension lines on the supplied drawing, with a stepped footprint and a projecting A/C ledge. Internal walls were traced proportionally. The ceiling is assumed to be 2.70 m high. The scenery through the windows and ceiling lights are illustrative.</p>' +
-      '<div class="info"><h3>Master bedroom</h3><p>Estimated bare walls measure 3.10 × 3.20 m with a 2.00 × 1.25 m entry leg. The furnished <a target="_blank" rel="noopener noreferrer" href="https://my.matterport.com/show/?m=Lh7N631SwyH">Matterport scan</a> measured about 2.87 m across the lined sleeping area, 3.06 m from curtain to wall return, 4.29 m through the entry and 1.99 m across the entry. Curtains and joinery obscure the bare walls.</p></div>' +
+    '<h3>Skyline Kuchai · Type C</h3><p>920 sq ft is the stated unit area. The planning model follows the 9.30 × 10.50 m dimension lines on the supplied drawing, with a stepped footprint and a projecting A/C ledge. Measurements use the clear floor between wall faces. The plan dimensions are reference lines. Wall thicknesses are estimated from the drawing. The ceiling is assumed to be 2.70 m high. The scenery through the windows and ceiling lights are illustrative.</p>' +
+      '<div class="info"><h3>Master bedroom</h3><p>Estimated bare walls measure 3.10 × 3.20 m with a 2.00 × 1.25 m entry leg. Wall thickness has already been allowed for. The left exterior wall is modelled at 20 cm, window and Bedroom 2 walls at 18 cm and hallway walls at 16 cm. The furnished <a target="_blank" rel="noopener noreferrer" href="https://my.matterport.com/show/?m=Lh7N631SwyH">Matterport scan</a> measured about 2.87 m across the lined sleeping area, 3.06 m from curtain to wall return, 4.29 m through the entry and 1.99 m across the entry. Curtains and joinery obscure the bare walls.</p></div>' +
       '<p>The furnished scan shows about 2.60 × 3.18 m in Bedroom 2 and 2.57 × 2.60 m in Bedroom 3. The fixed model uses 2.60 × 3.20 m and 2.60 × 2.56 m respectively. Living and dining measured about 2.93–2.96 m across, compared with 3.04 m in the drawing. The common bath measured 2.54 m deep, compared with 2.56 m in the model. Verify finished dimensions, sockets, swing and delivery clearance on site before ordering.</p>' +
       '<h3>Furniture dimensions</h3><p>The <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-magnus-pro-compact-pro-proxl-tech-spec-en.pdf">MAGNUS Pro Regular</a> is 150 × 70 cm including the cable tray. Two need 300 cm of clear width. Studio wall cases, boards and the shallow wardrobe are custom planning sizes. The displays and speakers are illustrative.</p><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. PAX is modelled at 236.4 cm and needs installation clearance. Sample queen beds use a 156 × 205 cm frame. The small cupboards, writing table, sofa, dining set, TV and cabinet are editable planning sizes. A nominal 55-inch TV is modelled as 123 × 26 × 77 cm including its stand. Finishes and shapes are visual approximations.</p>' +
-      '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The sink follows the plan. Small fittings are grouped or mirrored between baths. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
+      '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The sink follows the plan. Small fittings are grouped or mirrored between baths. Both shower glass panels are assumed to be 80 cm wide and 200 cm tall, with 3 cm allowed for hardware. Amber question marks indicate unconfirmed supply. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
       primary('tour', 'ExternalLink', 'View developer tour', true),
   )
 }
@@ -1085,9 +1106,11 @@ function custom(key) {
       roomOptions(i.room) +
       '<div class="sub" style="padding:16px 0 0">Outer size in cm</div>' +
       dimFields(i) +
-      '<label>Finish<input name="color" type="color" value="' +
+      '<div class="fields two"><label>Finish<input name="color" type="color" value="' +
       i.color +
-      '"></label><button class="primary" type="submit">' +
+      '"></label><label>Rotation<select name="r"><option value="auto">Auto fit</option>' +
+      [0, 90, 180, 270].map((r) => '<option value="' + r + '">' + r + '°</option>').join('') +
+      '</select></label></div><button class="primary" type="submit">' +
       icon('Plus') +
       'Add to room</button><button class="secondary" type="submit" value="store">' +
       icon('Archive') +
@@ -1108,7 +1131,8 @@ function custom(key) {
     const f = new FormData(form),
       room = f.get('room')
     const choice = f.get('key') || key
-    const j = make(choice, room, 0, 0, 0, {
+    const auto = f.get('r') === 'auto'
+    const j = make(choice, room, 0, 0, auto ? 0 : Number(f.get('r')), {
       y: choice === 'collectors' ? 242 : choice === 'showcase' ? 207 : choice === 'pegboard' ? 114 : 0,
       w: +f.get('w'),
       d: +f.get('d'),
@@ -1129,41 +1153,30 @@ function custom(key) {
       toast('Added to Storage')
       return
     }
-    const placed = findPlace(j, state.items)
-    if (!placed) {
-      let problem = form.querySelector('.fit-warning')
-      if (!problem) {
-        problem = document.createElement('div')
-        problem.className = 'fit-warning'
-        problem.setAttribute('role', 'alert')
-        form.querySelector('button[type=submit]').before(problem)
-      }
-      problem.textContent = noRoom(j, state.items)
-      problem.scrollIntoView({ block: 'nearest' })
-      return
-    }
-    Object.assign(j, placed)
     dialog.close()
-    if (!all() && room !== state.room) changeRoom(room)
-    commit(() => {
-      state.items.push(j)
-      state.tab = 'mine'
-      state.selected = j.id
-    })
-    toast(
-      problems(here()).some((p) => p.i === j || p.j === j)
-        ? 'Added · Check the fit before ordering'
-        : ['pegboard', 'showcase'].includes(j.form)
-          ? 'Wall piece added · Check position and support in Walk'
-          : 'Added to ' + roomName(room),
-    )
+    addPiece(j, auto)
   }
+}
+function addPiece(j, auto = true) {
+  if (!all() && j.room !== state.room) changeRoom(j.room)
+  const placed = suggestPlacement(j, state.items, { auto })
+  if (!placed) {
+    mover.begin(j, { added: true })
+    return
+  }
+  commit(() => {
+    state.items.push(placed)
+    state.tab = placed.gift ? 'gift' : 'mine'
+    state.selected = placed.id
+  })
+  toast(placed.name + ' · ' + placed.r + '° · Added to ' + roomName(j.room))
 }
 function tryMove(i, patch) {
   const j = { ...i, ...patch }
   const message = violation(j, state.items)
   if (message) {
-    toast('Blocked · ' + message)
+    if (!i.hidden) mover.begin(i, { proposal: j })
+    else toast('Blocked · ' + message)
     return
   }
   commit(() => relocate(i, j, state.items))
@@ -1319,11 +1332,13 @@ function action(value, el) {
         step * ((id === 'right') - (id === 'left')),
         step * ((id === 'down') - (id === 'up')),
       )
-    if (a === 'spin') return mover.rotate()
-    if (a === 'putHere') return mover.save()
-    if (a === 'putAway') return mover.save(true)
+    if (a === 'spin' || a === 'rotate') return mover.rotate()
+    if (a === 'turn') return mover.rotate(+id)
+    if (a === 'putHere') return state.trial.reason ? mover.findFit() : mover.save()
+    if (a === 'putAway' || (a === 'store' && i?.id === state.trial.item.id)) return mover.save(true)
     if (a === 'stopPlace') return mover.cancel()
-    mover.cancel()
+    if (a === 'undo') return mover.cancel()
+    if (a !== '2d' && a !== '3d') mover.cancel()
   }
   if (['location', 'layouts', 'room', 'settings', 'save'].includes(a) && !id) {
     openPop(a, el)
@@ -1507,7 +1522,7 @@ function action(value, el) {
       if (j.hidden) {
         const reason = violation(j, state.items)
         if (reason) {
-          toast('Cannot show · ' + reason + '. Edit its size or position.')
+          mover.begin(j, { proposal: j })
           break
         }
       }
@@ -1530,18 +1545,24 @@ function action(value, el) {
         else tryMove(i, { r })
       }
       break
+    case 'swapBed': {
+      if (!i || i.hidden || !['malm', 'queen'].includes(i.key)) break
+      const { next, proposal, fit } = bedSwap(i, state.items)
+      if (!fit) mover.begin(i, { proposal, replacement: next })
+      else {
+        commit(() => {
+          replaceBed(i, next, fit, state.items)
+          state.selected = null
+          state.tab = 'mine'
+        })
+        toast(next.name + ' placed · ' + i.name + ' in Storage')
+      }
+      break
+    }
     case 'duplicate':
       if (i) {
         const copy = { ...i, id: crypto.randomUUID(), hidden: false, parked: false }
-        const j = findPlace(copy, state.items)
-        if (!j) {
-          toast(noRoom(copy, state.items))
-          break
-        }
-        commit(() => {
-          state.items.push(j)
-          state.selected = j.id
-        })
+        addPiece(copy)
       }
       break
     case 'delete':
@@ -1593,7 +1614,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Pick Place in Storage and tap the new position. Rotate with R, confirm with Enter or cancel with Escape. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -1654,6 +1675,7 @@ stage.onpointerdown = (e) => {
   touch.set(e.pointerId, [x, y])
   if (touch.size >= 2) {
     if (drag?.item && drag.moved) mover.cancel()
+    if (drag?.placing) mover.interrupt(drag.start)
     if (drag?.measure) {
       cursor = null
       view.draw()
@@ -1664,8 +1686,13 @@ stage.onpointerdown = (e) => {
   }
   const pt = view.point(x, y)
   if (mover.active()) {
-    drag = { placing: true, x, y, pt, moved: false }
-    if (e.pointerType !== 'touch') mover.aim(...pt, e)
+    const j = state.trial.item
+    const [l, t, r, b] = box(j)
+    const onPiece = (pt[0] >= l && pt[0] <= r && pt[1] >= t && pt[1] <= b) || view.pick(x, y) === j.id
+    // Keep the grab point under the pointer. A tap away from the piece
+    // still moves its centre to the chosen position.
+    const offset = onPiece ? [j.x - pt[0], j.z - pt[1]] : [0, 0]
+    drag = { placing: true, x, y, pt, moved: false, offset, onPiece, start: state.trial }
     return
   }
   if (state.tool === 'measure' && e.button === 0) {
@@ -1707,9 +1734,10 @@ stage.onpointermove = (e) => {
     return
   }
   if (drag?.placing) {
-    if (e.pointerType === 'touch' && !drag.moved && distance([x, y], [drag.x, drag.y]) < 7) return
+    if (!drag.moved && distance([x, y], [drag.x, drag.y]) < (e.pointerType === 'touch' ? 7 : 3)) return
     drag.moved = true
-    mover.aim(...view.point(x, y), e)
+    const [u, v] = view.point(x, y)
+    mover.aim(u + drag.offset[0], v + drag.offset[1], e)
     return
   }
   if (!drag) {
@@ -1747,7 +1775,7 @@ function endDrag() {
     uiMode()
     view.draw()
   } else if (d.placing || (d.item && d.moved)) {
-    if (d.placing && !d.moved) mover.aim(...d.pt)
+    if (d.placing && !d.moved && !d.onPiece) mover.aim(...d.pt)
     mover.finish()
   } else if (d.link && !d.moved) {
     changeRoom(d.link)
@@ -1764,6 +1792,7 @@ stage.onpointerup = stage.onpointercancel = (e) => {
   pinch = pinchPair(touch)
   if (e.type === 'pointercancel') {
     if (drag?.item && drag.moved) mover.cancel()
+    if (drag?.placing) mover.interrupt(drag.start)
     drag = null
     return
   }
@@ -1771,6 +1800,7 @@ stage.onpointerup = stage.onpointercancel = (e) => {
 }
 function clearPointers() {
   if (drag?.item && drag.moved) mover.cancel()
+  if (drag?.placing) mover.interrupt(drag.start)
   drag = pinch = null
   touch.clear()
 }
@@ -1785,8 +1815,9 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(),
     i = selected()
   if (mover.active()) {
+    if (k === 'tab' || ((k === ' ' || k === 'enter') && e.target.closest('button'))) return
     e.preventDefault()
-    if (k === 'escape') {
+    if (((e.ctrlKey || e.metaKey) && k === 'z') || k === 'escape') {
       drag = null
       mover.cancel()
     } else if (k === 'r') mover.rotate()
@@ -2016,17 +2047,21 @@ state.onDraw = () => {
         )
           continue
         const [x, y] = view.screen(i.x, i.z, i.y + i.h + 4)
+        const pending = i.key === 'glass'
         html +=
-          '<button style="left:' +
+          '<button class="' +
+          (pending ? 'unconfirmed' : '') +
+          '" style="left:' +
           x +
           'px;top:' +
           y +
           'px" title="' +
           esc(i.name) +
+          (pending ? ' · Developer inclusion unconfirmed' : '') +
           '" data-a="item:' +
           i.id +
           '">' +
-          icon('Gift') +
+          icon(pending ? 'CircleHelp' : 'Gift') +
           '</button>'
       }
   }
@@ -2039,6 +2074,7 @@ else if (state.layout === 'shell') {
   state.room = 'all'
 } else if (furnished(state.layout) && !studio(state.layout)) state.room = 'living'
 else state.room = 'master'
+if (['bath', 'bath2', 'kitchen'].includes(state.room)) state.tab = 'gift'
 view.reset()
 view.updateScene()
 ui()

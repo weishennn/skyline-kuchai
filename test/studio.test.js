@@ -148,7 +148,14 @@ test('studio options retain the furnished rooms and every developer fitting at i
       .sort()
   const original = common(preset('home'))
   const fixtures = gifts().map(physical).sort()
-  assert.equal(fixtures.length, 14)
+  assert.equal(fixtures.filter((row) => row[1] !== 'glass').length, 14)
+  assert.deepEqual(
+    fixtures.filter((row) => row[1] === 'glass'),
+    [
+      ['bath', 'glass', 50, 0, 680, 0, 80, 3, 200],
+      ['bath2', 'glass', 217, 0, 680, 0, 80, 3, 200],
+    ],
+  )
   for (const scene of scenes) {
     const items = preset(scene)
     assert.deepEqual(common(items), original)

@@ -63,9 +63,11 @@ In Walk, move with the left joystick and swipe elsewhere to look around. Tap the
 Use the room menu for a close-up or **Whole apartment** to move pieces between rooms. The adjacent menu switches layouts. Drag open space to orbit, right-drag to pan and scroll or pinch to zoom.
 
 1. Select furniture in the scene or the item list. The list reaches pieces obscured by other items. Edit dimensions, position, colour, elevation and room in the details panel. In **Floor plan**, gap labels measure to the next footprint or room edge. They exclude door swing and working space.
-2. Drag across any furniture to a clear landing. A red outline means the final position is blocked. Tap another spot, rotate or choose **Store**. The walls stay fixed. Only clear placements can be saved.
+2. Drag across furniture and release in a clear spot to save immediately. A blocked landing stays visible in red. Keep rotating, drag to a new spot, or choose **Find fit** to look for a nearby position at any of the four angles. Switching between the floor plan and 3D keeps the preview. Walls stay fixed.
 3. Drag well outside the room or use **Store** to set an item aside. **Clear room** stores all personal pieces in that room and keeps developer gifts in place. Undo restores the previous arrangement.
-4. Open the destination room, choose **Storage**, then **Place**. Adjust the suggested position and confirm with **Place**. Stored items retain their dimensions. Older layouts with conflicts also keep those pieces in Storage.
+4. Open the destination room, choose **Storage**, then **Place**. Tap the suggestion or drag and release to keep it. **Done** also saves a valid rotation or nudge. Stored items retain their dimensions. Older layouts with conflicts also keep those pieces in Storage.
+
+**Add furniture** checks all four angles by default. Choosing a specific rotation lets you try that angle first, even if the piece overlaps. In the master bedroom you can also select MALM and tap **Swap to Queen** to store the old frame in one step. Swap back or undo to restore it. Keeping PAX leaves 39 cm at the foot of the 156 × 205 cm queen in the standard bay. This blocks the 44 cm walker. The **Twin · Queen** preset also changes the wardrobe and chair positions to provide a wider path.
 
 A TV centred on top of the console moves with it. You can move the screen separately. When storing both, put the console back first so the TV can find it again.
 
@@ -85,7 +87,7 @@ Add furniture accepts a product URL and dimensions from a listing. Paste the cho
 
 ## Scale and limits
 
-The footprint follows the provided dimension lines, 9.30 m across and 10.50 m deep, including the stepped entrance and the separately projecting A/C ledge. The stated 920 sq ft is a unit area. Interior clear floor area differs because of walls, the entrance and service areas. The interior drawing is a proportional reconstruction. The ceiling is assumed to be 2.70 m. Wall thickness, sill heights, door positions and furniture shapes are estimates.
+The footprint follows the provided dimension lines, 9.30 m across and 10.50 m deep, including the stepped entrance and the separately projecting A/C ledge. The stated 920 sq ft is a unit area. Interior clear floor area differs because of walls, the entrance and service areas. The interior drawing is a proportional reconstruction. The ceiling is assumed to be 2.70 m. Thickness is included in the model. The 310 × 320 cm master bay is measured between wall faces. Its exterior west wall is 20 cm, window and Bedroom 2 walls are 18 cm, and hall partitions are 16 cm. These thicknesses, sill heights, door positions and furniture shapes are estimates.
 
 The [developer walkthrough](https://my.matterport.com/show/?m=Lh7N631SwyH) was measured with its metric floor-plan ruler. Curtains, linings and built-ins hide parts of the shell.
 
@@ -100,7 +102,9 @@ The [developer walkthrough](https://my.matterport.com/show/?m=Lh7N631SwyH) was m
 | Living and dining width | 2.93–2.96 m | 3.04 m |
 | Common bathroom depth | 2.54 m | 2.56 m |
 
-The gift groups represent red stickers visible on base cabinets, hob, cooker hood, mixer tap, basins, toilets, instant shower heaters and small sanitary fittings. The sink position follows the drawing. Smaller accessories are grouped with each bathroom by analogy. Verify the final package against the developer’s inventory. No tour imagery or scan files are included.
+Both bathrooms include an editable 80 × 200 cm fixed glass screen with a 3 cm footprint for brackets. Openings are 70 cm in the master bath and 63 cm in the common bath. These are estimates. Amber question marks indicate that supply is unconfirmed. An older save gains a panel only where a shower is still visible. A conflicting panel goes into Storage. Removing a screen in a current save keeps it removed.
+
+The other gift groups represent red stickers visible on base cabinets, hob, cooker hood, mixer tap, basins, toilets, instant shower heaters and small sanitary fittings. The sink position follows the drawing. Smaller accessories are grouped with each bathroom by analogy. Verify the final package against the developer’s inventory. No tour imagery or scan files are included.
 
 - [IKEA MALM storage bed](https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/) has a 195 × 210 cm outer frame for a 180 × 200 cm mattress.
 - [IKEA UTMANING](https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/) uses a 160 × 80 cm desktop. The depicted seated height is adjustable through the item editor.

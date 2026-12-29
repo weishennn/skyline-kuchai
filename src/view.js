@@ -1,6 +1,7 @@
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
+import { previewItems } from './placement.js'
 import * as T from 'three'
 import { buildInterior, balconySlider } from './interior.js'
 import { group, block, plane, shade, mat, furniture, cyl } from './models.js'
@@ -33,6 +34,36 @@ const shortName = {
 const rad = Math.PI / 180
 const pos = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]
 const wallWhite = '#f8f4eb'
+const ghosts = new WeakMap()
+function ghostMaterial(material) {
+  if (Array.isArray(material)) return material.map(ghostMaterial)
+  if (!ghosts.has(material)) {
+    const ghost = material.clone()
+    ghost.transparent = true
+    ghost.opacity *= 0.37
+    ghost.depthWrite = false
+    ghost.color?.lerp(new T.Color('#dd7765'), 0.32)
+    ghosts.set(material, ghost)
+  }
+  return ghosts.get(material)
+}
+const originals = new WeakMap()
+function showBlocked(group, blocked) {
+  if (!!group.userData.blocked === blocked) return
+  group.userData.blocked = blocked
+  group.traverse((obj) => {
+    if (!obj.isMesh) return
+    if (blocked) {
+      originals.set(obj, { material: obj.material, castShadow: obj.castShadow, visible: obj.visible })
+      if (obj.userData.shadow) obj.visible = false
+      else obj.material = ghostMaterial(obj.material)
+      obj.castShadow = false
+    } else {
+      Object.assign(obj, originals.get(obj))
+      originals.delete(obj)
+    }
+  })
+}
 function wall(root, w, room) {
   const { x, z, l, t, v, k, ids } = w
   const p = group(root, x + (v ? t : l) / 2, 0, z + (v ? l : t) / 2)
@@ -236,9 +267,9 @@ export function createView(stage, get) {
     model = group(scene)
     const s = get()
     const room = s.mode === 'walk' ? 'all' : s.room
-    const shown = s.items
-      .map((i) => (s.trial?.item.id === i.id ? s.trial.item : i))
-      .filter((i) => !i.hidden && (room === 'all' || room === i.room))
+    const shown = previewItems(s.items, s.trial).filter(
+      (i) => !i.hidden && (room === 'all' || room === i.room),
+    )
     items = shown.map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
     if (s.mode === 'walk' && s.decor) {
       for (const g of items.filter((g) => g.userData.item.key === 'showcase').slice(0, 2)) {
@@ -347,10 +378,7 @@ export function createView(stage, get) {
         ? {
             ...s,
             selected: null,
-            items: s.items.map((i) => {
-              const pose = [s.trial.item, s.trial.screen].find((p) => p?.id === i.id)
-              return pose ? { ...pose, hidden: !!s.trial.reason || s.trial.storing } : i
-            }),
+            items: previewItems(s.items, s.trial),
           }
         : s
       drawPlan(svg, draft, scale, W, H, centerX, centerZ, mobile)
@@ -432,14 +460,15 @@ export function createView(stage, get) {
       return [...items].reverse().find((g) => {
         if (mounted(g.userData.item) && g.userData.item.id !== get().selected) return false
         const [a, b, c, d] = box(g.userData.item)
-        return u >= a && v >= b && u <= c && v <= d
+        const pad = g.userData.item.key === 'glass' ? 6 / scale : 0
+        return u >= a - pad && v >= b - pad && u <= c + pad && v <= d + pad
       })?.userData.item.id
     }
     ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, camera)
     for (const hit of ray.intersectObjects(items, true)) {
-      if (hit.object.material.transparent) continue
       let p = hit.object
       while (p && !p.userData.item) p = p.parent
+      if (hit.object.material.transparent && !hit.object.userData.pickGlass) continue
       if (p?.visible) return p.userData.item.id
     }
   }
@@ -539,10 +568,11 @@ export function createView(stage, get) {
       zoom = Math.min(5, Math.max(0.35, zoom * k))
       draw()
     },
-    move(i, visible = true) {
+    move(i, visible = true, blocked = false) {
       const g = items.find((g) => g.userData.item.id === i.id)
       if (g) {
         g.visible = visible
+        showBlocked(g, blocked)
         g.rotation.y = i.r * rad
         g.position.set(i.x, i.y, i.z)
         g.userData.item = { ...i }
@@ -687,6 +717,15 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       return `<g transform="translate(${a} ${b}) scale(${r / 22})">${out}</g>`
     }
     switch (i.form) {
+      case 'glass':
+        return draw(
+          80,
+          3,
+          rect(0, 0, 80, 3, c, 0.5, '#367375') +
+            rect(-39, 0, 2, 3, '#4d6269') +
+            rect(38, 0, 3, 3, '#799399') +
+            shape('M-34 0H34', 'none', '#ecffff'),
+        )
       case 'sofa': {
         let out = rect(0, 0, 215, 90, c, 7, ink)
         for (const a of [-60, 0, 60])
@@ -918,7 +957,8 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
   }
 
   for (const i of visible) {
-    markup += `<g opacity="${i.form === 'hood' ? 0.25 : 1}" transform="translate(${i.x} ${i.z}) rotate(${-i.r})">${symbol(i)}`
+    const ghosted = s.trial?.reason && (s.trial.item.id === i.id || s.trial.screen?.id === i.id)
+    markup += `<g opacity="${ghosted ? 0.48 : i.form === 'hood' ? 0.25 : 1}" transform="translate(${i.x} ${i.z}) rotate(${-i.r})">${symbol(i)}`
     if (!contained(i)) markup += rec(-i.w / 2, -i.d / 2, i.w, i.d, '#e0613233', '#cf502c', 2)
     markup += '</g>'
   }

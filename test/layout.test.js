@@ -71,9 +71,10 @@ test('Rotated and hidden items obey the same bounds, including sub-centimetre po
   assert.equal(fitInside({ ...rotated, w: 446 }), null)
   assert.equal(fitInside(desk, NaN, 0), null)
 })
-test('Developer shell contains only marked groups, and optional bedrooms start empty', () => {
+test('Developer shell keeps the original groups and two provisional screens, with optional bedrooms empty', () => {
   const shell = preset('shell')
-  assert.equal(shell.length, 14)
+  assert.equal(shell.filter((i) => i.key !== 'glass').length, 14)
+  assert.equal(shell.filter((i) => i.key === 'glass').length, 2)
   assert.equal(shell.filter((i) => !i.gift).length, 0)
   assert.equal(shell.filter((i) => i.key === 'shower').length, 2)
   assert.equal(shell.filter((i) => i.key === 'washer' || i.key === 'fridge').length, 0)

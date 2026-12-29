@@ -87,6 +87,12 @@
           <button class="icon" data-a="plus" title="Zoom in"><i data-i="Plus"></i></button>
           <em></em><button class="icon" data-a="reset" title="Fit to view"><i data-i="Scan"></i></button>
         </div>
+        <div id="turns" class="float" role="group" aria-label="Furniture rotation">
+          <button data-a="turn:0">0°</button>
+          <button data-a="turn:90">90°</button>
+          <button data-a="turn:180">180°</button>
+          <button data-a="turn:270">270°</button>
+        </div>
         <div id="placeBar" hidden>
           <div id="nudges" class="float" role="group" aria-label="Fine positioning along floor plan axes">
             <button data-a="step" aria-label="Change nudge step">1 cm</button>
@@ -103,7 +109,7 @@
             </button>
             <button data-a="spin"><i data-i="RotateCw"></i>Rotate</button>
             <button data-a="putAway" id="storeDrop"><i data-i="Archive"></i>Store</button>
-            <button data-a="putHere" id="placeDone">Place</button>
+            <button data-a="putHere" id="placeDone">Done</button>
           </div>
         </div>
         <div id="tourHud" hidden>

@@ -308,6 +308,9 @@ canvas,
 #marks svg {
   width: 15px;
 }
+#marks .unconfirmed {
+  background: #98641e;
+}
 #marks .room-label {
   background: #fffffff2;
   box-shadow: var(--shadow);
@@ -1618,6 +1621,42 @@ a.menu:hover {
 #footprint {
   pointer-events: none;
 }
+#turns {
+  display: none;
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 4px;
+  gap: 2px;
+}
+.placing.tap-place #turns {
+  display: flex;
+}
+#turns button {
+  border-radius: 8px;
+  width: 59px;
+  height: 38px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#turns [aria-pressed='true'] {
+  background: #f6e9df;
+  color: #984621;
+  font-weight: 650;
+}
+.placing #sidebar .detail > :not(.flex, .live-preview) {
+  display: none;
+}
+#sidebar .live-preview {
+  display: none;
+}
+.placing #sidebar .live-preview {
+  display: block;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
 #placeBar {
   position: absolute;
   bottom: 17px;
@@ -1668,6 +1707,9 @@ a.menu:hover {
   background: #276555;
   color: white;
   min-width: 74px;
+}
+#placeBar.bad #placeDone {
+  background: #a43422;
 }
 .placing #marks,
 .placing #hint,

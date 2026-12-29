@@ -178,6 +178,7 @@ export const catalog = {
   plant: ['Potted plant', 'Indoor foliage · Ceramic pot', 45, 45, 126, 'plant', '#d5c3aa'],
   fridge: ['Refrigerator', 'Two doors', 90, 72, 180, 'fridge', '#767474'],
   washer: ['Washer', 'Front load', 60, 62, 85, 'washer', '#eeefef'],
+  glass: ['Shower glass', 'Fixed screen · Estimated size', 80, 3, 200, 'glass', '#a6d7da'],
   custom: ['Custom piece', 'Sized block', 80, 45, 80, 'box', '#b18b69'],
   base: ['Kitchen cabinets', 'Base units & worktop', 282, 60, 88, 'base', '#d9d4c9'],
   hob: ['Electric hob', 'Black glass', 60, 51, 2, 'hob', '#26252a'],
@@ -200,6 +201,7 @@ export function gifts() {
     g('basin', room, left + 23, 561, 90, 65),
     g('toilet', room, left + 34, 630, 90),
     g('shower', room, left + 11, 723, 90, 97),
+    g('glass', room, left + catalog.glass[2] / 2, 680),
     g('spray', room, left + 5, 666, 90, 25),
     g('roll', room, left + 5, 599, 90, 63),
   ]

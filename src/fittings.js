@@ -308,8 +308,59 @@ function hood(p, color) {
     block(p, mat('#fff9e5', '', true), x, 0.17, 16.4, 13, 0.34, 3, 0.15)
   }
 }
+// Partial walk-in screen. The 3 cm footprint covers the mounting clamps.
+// The glass itself is narrower, with a polished aqua edge and reflected light.
+function showerGlass(p, color) {
+  const metal = chrome('#e0e5e7')
+  const pane = cached('screen-' + color, () => {
+    const w = 96,
+      h = 240
+    const data = new Uint8Array(w * h * 4)
+    for (let v = 0; v < h; v++) {
+      for (let u = 0; u < w; u++) {
+        const light = u / w - (v / h) * 0.66
+        const reflection =
+          Math.exp(-(((light - 0.08) / 0.055) ** 2)) * 0.15 + Math.exp(-(((light - 0.29) / 0.16) ** 2)) * 0.35
+        data.set([236, 250, 255, Math.round(255 * (0.13 + reflection + (0.12 * v) / h))], (v * w + u) * 4)
+      }
+    }
+    const map = new T.DataTexture(data, w, h)
+    map.magFilter = map.minFilter = T.LinearFilter
+    map.colorSpace = T.SRGBColorSpace
+    map.needsUpdate = true
+    return new T.MeshStandardMaterial({
+      color,
+      map,
+      transparent: true,
+      depthWrite: false,
+      roughness: 0.16,
+      metalness: 0.08,
+    })
+  })
+  const edge = cached(
+    'polished edge',
+    () => new T.MeshStandardMaterial({ color: '#6b9c9e', roughness: 0.2, metalness: 0.3 }),
+  )
+  const glass = block(p, pane, 0, 100, 0, 79.6, 198.8, 0.95)
+  glass.userData.pickGlass = true
+  glass.renderOrder = 2
+  block(p, metal, -39, 100, 0, 2, 200, 2.5, 0.3)
+  block(p, metal, 0, 0.6, 0, 80, 1.2, 1.8, 0.2)
+  block(p, edge, 0, 199.7, 0, 80, 0.6, 1.05, 0.16)
+  block(p, edge, 39.7, 100, 0, 0.6, 199.8, 1.05, 0.15)
+  block(p, metal, 39.3, 100, 0, 0.25, 198.5, 1.06)
+  for (const y of [24, 173]) {
+    block(p, metal, -36.9, y, 0, 6, 5.4, 3, 0.43)
+    for (const side of [-1, 1]) block(p, '#6b7477', -36.2, y, side * 1.48, 0.95, 0.95, 0.04, 0.14)
+  }
+  for (const x of [-23, 27]) block(p, metal, x, 2, 0, 5, 4, 2.85, 0.39)
+}
+
 export function premiumFitting(p, i, decor) {
   switch (i.form) {
+    case 'glass':
+      showerGlass(p, i.color)
+      break
     case 'basin':
       basin(p, i.color)
       break

@@ -299,6 +299,7 @@ export function plane(p, c, x, y, z, w, d) {
 }
 export function shade(p, x, y, z, w, d, alpha = 0.55) {
   const m = plane(p, mat('#ffffff', 'shadow', true, alpha), x, y, z, w * 1.42, d * 1.42)
+  m.userData.shadow = true
   m.renderOrder = 1
   return m
 }
