@@ -1,14 +1,14 @@
-import { familyAPI, familyConnection, familyPlan, familySync } from './cloud.js'
+import { familyAPI, familyConnection, familyPlan, familySync, familyHome, isFamilyId } from './cloud.js'
 
 const lastKey = 'skyline-kuchai-last-family'
 const labels = {
   connecting: ['Connecting', 'Opening the family layout…'],
   saving: ['Saving…', 'Saving changes for everyone…'],
-  saved: ['Family · Saved', 'Everyone with this link can edit.'],
+  saved: ['Family · Saved', 'Anyone who opens the website can edit this layout.'],
   waiting: ['New edits', 'Finish editing to see the new layout.'],
   conflict: ['Review edits', 'Someone else saved changes first.'],
   offline: ['Offline', 'Waiting to reconnect. Retrying automatically.'],
-  invalid: ['Check link', 'Open the original family link to sync.'],
+  invalid: ['Check link', 'Open the GitHub homepage to sync.'],
   rejected: ['Check layout', 'This edit could not sync. Undo or reduce the layout size.'],
 }
 const time = (stamp) =>
@@ -24,21 +24,31 @@ const fragment = () => location.hash
 export function workspace(offline) {
   if (offline || location.protocol === 'file:') return {}
   const url = new URL(location.href)
-  let last
+  let previous
   try {
-    const prev = localStorage.getItem(lastKey)
-    if (prev) last = familyConnection(new URL('#family=' + prev, url))
+    const last = localStorage.getItem(lastKey)
+    if (isFamilyId(last)) previous = last
   } catch {}
-  if (!url.hash && !url.searchParams.has('project') && last && !url.searchParams.has('preview')) {
-    url.hash = 'family=' + last.key
+  const connection = familyConnection(url, previous)
+  if (connection && !connection.key && url.hash.startsWith('#family=')) {
+    url.hash = ''
+    url.searchParams.delete('v')
     window.history.replaceState(null, '', url)
   }
-  const connection = familyConnection(location.href)
   const old = fragment()
   window.addEventListener('hashchange', () => {
     if (fragment() !== old) location.reload()
   })
-  return { connection, last }
+  const home = url.origin === 'http://127.0.0.1:4173' ? url.origin + '/' : familyHome
+  return { connection, home, previous }
+}
+
+// Carry over a previously synced family's pending draft. Never import a
+// device-only layout into the public plan when its owner visits the homepage.
+export function familyCache(storage, storeKey, previous) {
+  const current = storage.getItem(storeKey)
+  if (current || !isFamilyId(previous)) return current
+  return storage.getItem('skyline-family-' + previous)
 }
 
 export function connectFamily({
@@ -100,7 +110,7 @@ export function connectFamily({
             '</p>'
           : '') +
         '</div>'
-      if (phase === 'saved') {
+      if (phase === 'saved' && connection.key) {
         try {
           localStorage.setItem(lastKey, connection.key)
         } catch {}

@@ -100,7 +100,7 @@ import {
 } from './placement.js'
 import { createTour } from './tour.js'
 import { createView } from './view.js'
-import { workspace, connectFamily } from './family-ui.js'
+import { workspace, connectFamily, familyCache } from './family-ui.js'
 const iconset = {
   Box,
   Scan,
@@ -257,7 +257,7 @@ const params = new URLSearchParams(location.search)
 // The furnished apartment has its own autosave. A pre-existing design can
 // still be opened and edited without either workspace replacing the other.
 const offline = !!document.body.dataset.startRoom
-const { connection, last } = workspace(offline)
+const { connection, home: familyURL, previous: oldFamily } = workspace(offline)
 let family, initial
 const olderKey = offline ? 'skyline-kuchai-bedroom2-study-v1' : 'skyline-kuchai-v1'
 const furnishedKey = offline ? 'skyline-kuchai-furnished-offline-v1' : 'skyline-kuchai-furnished-v1'
@@ -266,7 +266,7 @@ const former = !connection && params.get('project') === 'furnished'
 const oldStudio = !connection && params.get('project') === 'studio'
 const studioKey = offline ? 'skyline-kuchai-studio-offline-v1' : 'skyline-kuchai-studio-v1'
 const storeKey = connection
-  ? 'skyline-family-' + connection.key
+  ? 'skyline-family-' + (connection.key || 'home-v1')
   : previous
     ? olderKey
     : former
@@ -340,7 +340,10 @@ try {
   hasStudio = !!localStorage.getItem(studioKey)
   hasEarlier = !!localStorage.getItem(olderKey)
   hasFurnished = !!localStorage.getItem(furnishedKey)
-  const saved = localStorage.getItem(storeKey)
+  const saved =
+    connection && !connection.key
+      ? familyCache(localStorage, storeKey, oldFamily)
+      : localStorage.getItem(storeKey)
   if (saved && connection) {
     const record = JSON.parse(saved)
     restore(JSON.stringify(record.plan))
@@ -1361,7 +1364,7 @@ function openPop(kind, el) {
       '</div>' +
       (family
         ? family.display() + menu('switchProject:local', 'House', 'Open local layout')
-        : last
+        : familyURL
           ? menu('familyHome', 'House', 'Open family layout')
           : menu('familyHelp', 'Link2', 'How to join family layout')) +
       (hasStudio && !oldStudio ? menu('switchProject:studio', 'Layers', 'Open previous studio') : '') +
@@ -1458,12 +1461,12 @@ function action(value, el) {
   if (family?.action(a, id)) return
   switch (a) {
     case 'familyHome':
-      if (last) location.assign(last.url)
+      if (familyURL) location.assign(familyURL)
       break
     case 'familyHelp':
       showDialog(
         'Join the family layout',
-        '<p>Open the family link on this device. Anyone with the full link can edit. Changes save automatically and the planner will remember the shared layout here.</p><p>On a connected device, open the save menu and choose Copy family link. This local layout stays separate.</p>',
+        '<p>Open the <a href="https://weishennn.github.io/skyline-kuchai/" rel="noreferrer">Skyline Kuchai website</a> for the shared plan. Everyone who visits it can edit. Changes here stay on this device.</p>',
       )
       break
     case 'walk':
@@ -1761,7 +1764,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Open your family link on each device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone with the link can edit. Keep the page open until Family · Saved appears. Without the link, your first layout stays in this browser. Shopping links are shared only for supported stores.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break

@@ -6,11 +6,11 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Sharing one home
 
-Open the full family link on each phone or computer. The save menu has **Copy family link** and **Version history**. Anyone with the link can view and edit this home, so share it directly with your family. **Family · Saved** confirms that the layout is on the server. Releasing a valid drag, applying edits, changing presets, undoing or storing furniture triggers an automatic save. You do not have to export a file.
+Open [the GitHub Pages homepage](https://weishennn.github.io/skyline-kuchai/) on each phone or computer. Everyone who visits the public homepage can view and edit the same home. No account, invitation code or previous visit is required. **Copy family link** copies that short address. **Family · Saved** confirms the layout reached the server. Releasing a valid drag, applying edits, changing presets, undoing or storing furniture triggers an automatic save.
 
-The link is remembered on the device after a successful sync. Other active screens check every six seconds and when the page returns to the foreground. Finish a drag, close the details panel or leave Walk to see remote changes. Offline changes are queued in browser storage when available. If someone else edited the same version, choose which plan to keep. Restoring one of the last 25 versions creates a new shared version. Supported product links retain their path and numeric variant. Camera position and temporary previews stay on each device.
+Other active screens check every six seconds and when the page returns to the foreground. Finish a drag, close the details panel or leave Walk to see remote changes. Offline changes are queued in browser storage when available. If someone else edited the same version, choose which plan to keep. Restoring one of the last 25 versions creates a new shared version. Supported product links retain their path and numeric variant. Camera position and temporary previews stay on each device.
 
-The public demo, direct offline copies and the [local-only workspace](https://weishennn.github.io/skyline-kuchai/?project=local) save to that browser. The private editing link is kept out of this repository. The separate Sites Worker stores revisions in D1 and checks the shared link on every read and write. No GitHub account is needed to edit a shared plan.
+**Open local layout** in the save menu takes you to the [local-only workspace](https://weishennn.github.io/skyline-kuchai/?project=local). Earlier local designs, previews and offline copies stay separate. Old family bookmarks still work. The Sites Worker issues short-lived anonymous edit sessions for the GitHub planner and stores revisions in D1.
 
 ## Master bedroom and whole-home finishes
 

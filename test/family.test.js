@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { preset, problems, box, masterFit, make, duoListing, rects } from '../src/plan.js'
 import { bedSwap, masterGap, safeItems, violation } from '../src/placement.js'
 import { isWalkable, moveWalker } from '../src/walk.js'
-import { familyConnection, familyPlan, familySync } from '../src/cloud.js'
+import { familyAPI, familyConnection, familyPlan, familySync } from '../src/cloud.js'
+import { familyCache } from '../src/family-ui.js'
 
 test('MALM 165 uses the fixed L and requested seven pieces with ten cm to spare along the window', () => {
   const items = preset('malm165')
@@ -72,14 +73,77 @@ test('the middle room fits a 65.5 cm Duo base at low height alongside the queen,
   assert.equal(violation({ ...c, z: c.z + 33 }, items), '')
   assert.ok(violation({ ...c, z: c.z + 35 }, items))
 })
-test('links use a fragment and shared snapshots include only selected shopping URLs', () => {
+test('the public homepage and old bookmarks open one shared layout with a clean copy link', () => {
   const key = crypto.randomUUID()
   const home = 'https://weishennn.github.io/skyline-kuchai/'
-  const link = familyConnection(home + '?walk=second&preview=home#family=' + key)
-  assert.equal(link.url, home + '#family=' + key)
-  assert.ok(!link.endpoint.includes(key))
-  assert.equal(familyConnection(home + '?family=' + key), null)
-  assert.equal(familyConnection(home + '#family=bad'), null)
+  const first = familyConnection(home)
+  assert.equal(first.url, home)
+  assert.ok(!first.key)
+  for (const suffix of [
+    'index.html',
+    '?room=master',
+    '?v=previous#family=' + key,
+    '?walk=second',
+    '#family=' + key,
+  ]) {
+    assert.deepEqual(familyConnection(home + suffix, key), first)
+  }
+  for (const suffix of [
+    '?project=local',
+    '?project=previous',
+    '?project=furnished',
+    '?project=studio',
+    '?walk=second&preview=home',
+  ]) {
+    assert.equal(familyConnection(home + suffix, key), null)
+  }
+  const mirror = familyConnection(new URL('/planner#family=' + key, first.endpoint))
+  assert.equal(mirror.url, home)
+  assert.equal(mirror.key, key)
+  assert.equal(familyConnection('file:///planner.html', key), null)
+  assert.equal(familyConnection('https://example.org/skyline-kuchai/', key), null)
+})
+test('the shared cache only falls back to a prior family, never an unrelated local plan', () => {
+  const last = crypto.randomUUID()
+  const store = new Map([
+    ['skyline-malm165', 'private'],
+    ['skyline-family-' + last, 'draft'],
+  ])
+  const cache = (previous) =>
+    familyCache({ getItem: (key) => store.get(key) ?? null }, 'skyline-family-home-v1', previous)
+  assert.equal(cache(undefined), null)
+  assert.equal(cache(last), 'draft')
+  store.set('skyline-family-home-v1', 'new')
+  assert.equal(cache(last), 'new')
+})
+test('fresh visitors join automatically and renew a timed-out session without losing an edit', async () => {
+  const connection = familyConnection('https://weishennn.github.io/skyline-kuchai/')
+  let joins = 0
+  const messages = []
+  const request = familyAPI(connection, async (url, options) => {
+    assert.equal(url, connection.endpoint)
+    const message = JSON.parse(options.body)
+    assert.equal(message.key, undefined)
+    if (message.action === 'join') return Response.json({ session: { signature: String(++joins) } })
+    if (message.action === 'save') {
+      messages.push(message)
+      if (message.session.signature === '1') return Response.json({ error: 'session' }, { status: 401 })
+      return Response.json({ revision: 2 })
+    }
+    return Response.json({ revision: 1 })
+  })
+  await Promise.all([request({ action: 'read', base: 0 }), request({ action: 'history' })])
+  assert.equal(joins, 1)
+  const id = crypto.randomUUID()
+  const save = await request({ action: 'save', mutation: id, base: 1 })
+  assert.equal(joins, 2)
+  assert.equal(save.revision, 2)
+  assert.deepEqual(
+    messages.map((m) => m.mutation),
+    [id, id],
+  )
+})
+test('shared snapshots include only selected shopping URLs', () => {
   const items = preset('malm165')
   items[0].url = 'https://example.org/private'
   items[1].url = 'https://shopee.com.my/product/id?tracking=testing#fragment'

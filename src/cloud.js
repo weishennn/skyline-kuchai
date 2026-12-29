@@ -1,25 +1,34 @@
-// Family links carry the shared editing permission in the URL fragment.
-// Never put it in a request URL, a checked-in default, or a layout export.
+// The published GitHub homepage joins the shared plan without a stored invitation.
+// Local workspaces, downloaded files and presentation previews stay independent.
 const site = 'https://skyline-kuchai-family.honedcockatoo32.chatgpt.site'
-export function familyConnection(location) {
+export const familyHome = 'https://weishennn.github.io/skyline-kuchai/'
+export function familyConnection(location, previous = null) {
   const here = new URL(location)
-  const key = new URLSearchParams(here.hash.slice(1)).get('family')
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(key)) return null
-  const local = here.hostname === '127.0.0.1'
-  const endpoint = local ? (here.port === '4173' ? 'http://127.0.0.1:8791' : here.origin) : site
-  const url = new URL(here)
-  url.search = ''
-  url.hash = 'family=' + key
-  return { key, url: url.href, endpoint: endpoint + '/api/sync' }
+  if (here.searchParams.has('project') || here.searchParams.has('preview')) return null
+  const local = here.origin === 'http://127.0.0.1:4173'
+  const published = here.origin + here.pathname.replace(/index\.html$/, '') === familyHome
+  const endpoint = (local ? 'http://127.0.0.1:8791' : site) + '/api/sync'
+  if (published || local) {
+    return { url: local ? here.origin + '/' : familyHome, endpoint }
+  }
+  // Older links to the alternate host still use their original invitation.
+  if (here.origin !== site) return null
+  const key = new URLSearchParams(here.hash.slice(1)).get('family') || previous
+  if (!isFamilyId(key)) return null
+  return { key, url: familyHome, endpoint }
 }
 
-export function familyAPI({ key, endpoint }) {
-  return async (message) => {
-    const body = JSON.stringify({ ...message, key })
+export const isFamilyId = (key) =>
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(key)
+
+export function familyAPI({ key, endpoint }, send = fetch) {
+  let session, opening
+  async function post(message) {
+    const body = JSON.stringify(message)
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
     try {
-      const result = await fetch(endpoint, {
+      const result = await send(endpoint, {
         method: 'POST',
         body,
         signal: controller.signal,
@@ -37,6 +46,32 @@ export function familyAPI({ key, endpoint }) {
       return result.status === 409 ? { ...data, conflict: true } : data
     } finally {
       clearTimeout(timeout)
+    }
+  }
+  // Only the current tab keeps its short-lived editing session. Reuse an
+  // in-flight join across overlapping requests and renew it when needed.
+  async function join() {
+    if (!opening)
+      opening = post({ action: 'join' })
+        .then((data) => {
+          if (!data.session?.signature) throw Error('Session unavailable')
+          session = data.session
+          return session
+        })
+        .finally(() => {
+          opening = null
+        })
+    return opening
+  }
+  return async (message) => {
+    if (key) return post({ ...message, key })
+    const current = session || (await join())
+    try {
+      return await post({ ...message, session: current })
+    } catch (error) {
+      if (error.status !== 401) throw error
+      if (current === session) session = null
+      return post({ ...message, session: session || (await join()) })
     }
   }
 }
