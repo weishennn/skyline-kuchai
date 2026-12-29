@@ -43,6 +43,8 @@ import {
   RefreshCcw,
   PackageOpen,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   SquarePen,
   Camera,
   Move3d,
@@ -80,6 +82,7 @@ import {
   studio,
   masterFit,
 } from './plan.js'
+import { createTray, shortLandscape, phone, pinchPair } from './mobile.js'
 import { createMover } from './redesign.js'
 import {
   relocate,
@@ -138,6 +141,8 @@ const iconset = {
   RefreshCcw,
   PackageOpen,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   SquarePen,
   Camera,
   Move3d,
@@ -211,7 +216,7 @@ const primary = (a, i, label, secondary = false) =>
   '</button>'
 const bar = (title) => '<div class="bar"><h2>' + esc(title) + '</h2>' + btn('close', 'X', 'Close') + '</div>'
 const stage = $('#stage'),
-  side = $('aside'),
+  side = $('#sidebar'),
   dialog = $('dialog'),
   pop = $('#popover')
 const layouts = {
@@ -325,6 +330,8 @@ try {
   local = false
 }
 const view = createView(stage, () => state)
+const tray = createTray({ closePop })
+let step = 1
 const mover = createMover(state, view, { commit, changeTool, toast, ui })
 const tour = createTour(state, view, { leave: leaveWalk, toast, closePop })
 let previousMode = '3d'
@@ -344,9 +351,10 @@ function startWalk(room = state.room) {
   changeTool('select')
   view.updateScene()
   stage.focus({ preventScroll: true })
-  if (matchMedia('(max-width:760px)').matches) toast('Drag the joystick to move. Swipe to look around.')
+  if (phone.matches) toast('Drag the joystick to move. Swipe to look around.')
 }
 function quiet(active) {
+  if (active) tour.stop()
   document.body.classList.toggle('quiet', active)
   const el = $('[data-a="quiet"]')
   el.innerHTML = icon(active ? 'Eye' : 'EyeOff')
@@ -410,6 +418,7 @@ function history(back) {
   ui()
 }
 function changeRoom(room) {
+  tray.browse()
   state.room = room
   state.selected = null
   state.tab = ['bath', 'bath2', 'kitchen'].includes(room) ? 'gift' : 'mine'
@@ -485,6 +494,15 @@ function itemRow(i) {
     i.id +
     '">' +
     imageFor(i) +
+    '<span class="phone-size">' +
+    (all() || i.parked
+      ? esc(roomName(i.room))
+      : i.form === 'chair'
+        ? i.key === 'small'
+          ? 'Small'
+          : 'Regular'
+        : i.w + ' × ' + i.d + ' cm') +
+    '</span>' +
     '<span class="copy"><strong>' +
     title(i) +
     '</strong><small>' +
@@ -585,6 +603,7 @@ function ui() {
   $('[data-a="redo"]').disabled = !redo.length
   const i = selected()
   document.body.classList.toggle('editing', !!i)
+  tray.sync(i?.id)
   if (i) {
     detail(i)
     view.draw()
@@ -647,7 +666,9 @@ function ui() {
         (studioView ? 'roomy' : 'aisle') +
         '">Try a wider aisle</button></div>'
       : ''
-  const scroll = side.querySelector('.list[data-list="' + state.tab + '-' + state.room + '"]')?.scrollTop || 0
+  const lastList = side.querySelector('.list[data-list="' + state.tab + '-' + state.room + '"]')
+  const scroll = lastList?.scrollTop || 0,
+    across = lastList?.scrollLeft || 0
   const mine = !isgift && !storage
   side.innerHTML =
     '<div class="aside-head"><div class="between"><div class="flex"><h2>' +
@@ -761,6 +782,7 @@ function ui() {
     primary('add', 'Plus', 'Add furniture') +
     '</div>'
   side.querySelector('.list').scrollTop = scroll
+  side.querySelector('.list').scrollLeft = across
   view.draw()
 }
 function field(k, label, n, min = 1, max = 1200) {
@@ -871,7 +893,9 @@ function detail(i) {
         icon('ChevronRight') +
         '</button>'
       : '') +
-    '<div class="note">X and Z are measured from the room’s top-left corner in plan view. Use Move to reposition or rotate. Use Store to free up space. In Whole apartment, drag across rooms. Arrow keys nudge 1 cm.</div>' +
+    '<div class="note">X and Z are measured from the room’s top-left corner in plan view. Use Move to reposition or rotate. Use Store to free up space. In Whole apartment, drag across rooms. ' +
+    (phone.matches ? 'Tap Move to nudge by 1 or 5 cm.' : 'Arrow keys nudge 1 cm.') +
+    '</div>' +
     '<button class="menu remove" data-a="delete">' +
     icon('Trash2') +
     'Remove item</button></div>'
@@ -1221,6 +1245,8 @@ function openPop(kind, el) {
       (!former && hasFurnished ? menu('switchProject:furnished', 'Layers', 'Open furnished design') : '') +
       (!previous && hasEarlier ? menu('switchProject:previous', 'Layers', 'Open earlier design') : '') +
       (former || previous || hasEarlier || hasFurnished ? '<hr>' : '') +
+      (phone.matches && undo.length ? menu('undo', 'Undo2', 'Undo last edit') : '') +
+      (phone.matches && redo.length ? menu('redo', 'Redo2', 'Redo last edit') : '') +
       menu('export', 'Download', 'Download layout') +
       menu('import', 'Upload', 'Open layout file') +
       menu('capture', 'Camera', 'Export view') +
@@ -1283,6 +1309,16 @@ function action(value, el) {
   const [a, id] = value.split(':'),
     i = selected()
   if (mover.active()) {
+    if (a === 'step') {
+      step = step === 1 ? 5 : 1
+      el.textContent = step + ' cm'
+      return
+    }
+    if (a === 'nudge')
+      return mover.nudge(
+        step * ((id === 'right') - (id === 'left')),
+        step * ((id === 'down') - (id === 'up')),
+      )
     if (a === 'spin') return mover.rotate()
     if (a === 'putHere') return mover.save()
     if (a === 'putAway') return mover.save(true)
@@ -1370,6 +1406,7 @@ function action(value, el) {
     case 'storage':
     case 'mine':
     case 'gift':
+      tray.openTab(state.tab === a)
       state.tab = a
       state.selected = null
       ui()
@@ -1402,8 +1439,10 @@ function action(value, el) {
     case 'select':
     case 'pan':
     case 'measure':
+      if (a === 'measure' && state.tool !== a) tray.minimize()
       changeTool(state.tool === a ? 'select' : a)
-      if (state.tool === 'measure') toast('Click two points on the floor')
+      if (state.tool === 'measure')
+        toast(phone.matches ? 'Tap two points on the floor' : 'Click two points on the floor')
       break
     case 'plus':
     case 'minus':
@@ -1419,6 +1458,7 @@ function action(value, el) {
       break
     case 'expand':
       document.body.classList.toggle('wide')
+      tray.browse()
       expandIcon()
       break
     case 'wall':
@@ -1458,6 +1498,7 @@ function action(value, el) {
       inspect(id)
       break
     case 'back':
+      tray.browse()
       state.selected = null
       ui()
       break
@@ -1552,7 +1593,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Pick Place in Storage and tap the new position. Rotate with R, confirm with Enter or cancel with Escape. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Pick Place in Storage and tap the new position. Rotate with R, confirm with Enter or cancel with Escape. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -1589,7 +1630,7 @@ $('#import').onchange = async (e) => {
   }
 }
 let drag = null,
-  pinch = 0
+  pinch = null
 const touch = new Map()
 function pointer(e) {
   const r = stage.getBoundingClientRect()
@@ -1611,24 +1652,24 @@ stage.onpointerdown = (e) => {
   const [x, y] = pointer(e)
   stage.setPointerCapture(e.pointerId)
   touch.set(e.pointerId, [x, y])
-  if (touch.size === 2) {
-    if (drag?.id && drag.moved) mover.cancel()
-    pinch = distance(...touch.values())
+  if (touch.size >= 2) {
+    if (drag?.item && drag.moved) mover.cancel()
+    if (drag?.measure) {
+      cursor = null
+      view.draw()
+    }
+    pinch = pinchPair(touch)
     drag = null
     return
   }
   const pt = view.point(x, y)
   if (mover.active()) {
-    drag = { placing: true, id: e.pointerId }
-    mover.aim(...pt, e)
+    drag = { placing: true, x, y, pt, moved: false }
+    if (e.pointerType !== 'touch') mover.aim(...pt, e)
     return
   }
   if (state.tool === 'measure' && e.button === 0) {
-    if (points.length === 2) points = []
-    points.push(pt)
-    cursor = null
-    uiMode()
-    view.draw()
+    drag = { measure: true, pt }
     return
   }
   const pan = e.button !== 0 || state.tool === 'pan' || e.shiftKey
@@ -1652,12 +1693,22 @@ stage.onpointermove = (e) => {
   const [x, y] = pointer(e)
   if (touch.has(e.pointerId)) touch.set(e.pointerId, [x, y])
   if (touch.size >= 2) {
-    const next = distance(...touch.values())
-    if (pinch && next) view.zoom(next / pinch)
+    const next = pinchPair(touch)
+    if (pinch && next) view.gesture(pinch.mid, next.mid, next.span / pinch.span)
     pinch = next
     return
   }
+  if (drag?.measure) {
+    drag.pt = view.point(x, y)
+    if (points.length === 1) {
+      cursor = drag.pt
+      view.draw()
+    }
+    return
+  }
   if (drag?.placing) {
+    if (e.pointerType === 'touch' && !drag.moved && distance([x, y], [drag.x, drag.y]) < 7) return
+    drag.moved = true
     mover.aim(...view.point(x, y), e)
     return
   }
@@ -1673,7 +1724,7 @@ stage.onpointermove = (e) => {
     } else stage.style.cursor = state.tool === 'select' && view.pick(x, y) ? 'move' : 'grab'
     return
   }
-  if (!drag.moved && distance([x, y], [drag.x, drag.y]) < 4) return
+  if (!drag.moved && distance([x, y], [drag.x, drag.y]) < (e.pointerType === 'touch' ? 8 : 4)) return
   drag.moved = true
   const dx = x - drag.last[0],
     dy = y - drag.last[1]
@@ -1689,7 +1740,14 @@ function endDrag() {
   if (!drag) return
   const d = drag
   drag = null
-  if (d.placing || (d.item && d.moved)) {
+  if (d.measure) {
+    if (points.length === 2) points = []
+    points.push(d.pt)
+    cursor = null
+    uiMode()
+    view.draw()
+  } else if (d.placing || (d.item && d.moved)) {
+    if (d.placing && !d.moved) mover.aim(...d.pt)
     mover.finish()
   } else if (d.link && !d.moved) {
     changeRoom(d.link)
@@ -1702,15 +1760,25 @@ function endDrag() {
 }
 stage.onpointerup = stage.onpointercancel = (e) => {
   if (state.mode === 'walk') return tour.up(e)
-  touch.delete(e.pointerId)
-  pinch = 0
+  if (!touch.delete(e.pointerId)) return
+  pinch = pinchPair(touch)
   if (e.type === 'pointercancel') {
+    if (drag?.item && drag.moved) mover.cancel()
     drag = null
-    mover.cancel()
     return
   }
-  endDrag()
+  if (!touch.size) endDrag()
 }
+function clearPointers() {
+  if (drag?.item && drag.moved) mover.cancel()
+  drag = pinch = null
+  touch.clear()
+}
+stage.addEventListener('lostpointercapture', (e) => {
+  if (touch.has(e.pointerId)) clearPointers()
+})
+window.addEventListener('blur', clearPointers)
+window.addEventListener('orientationchange', clearPointers)
 document.addEventListener('keydown', (e) => {
   if (state.mode === 'walk' || dialog.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName))
     return
@@ -1800,7 +1868,9 @@ function annotations() {
     const top = view.screen(x, z - 18)[1] - 16,
       right = view.screen(u + 18, v)[0] + 16
     return (
-      (top > 74 && r - l > 100 ? line(l, top, r - l, 0, ((u - x) / 100).toFixed(2) + ' m') : '') +
+      (top > (shortLandscape.matches ? 50 : 74) && r - l > 100
+        ? line(l, top, r - l, 0, ((u - x) / 100).toFixed(2) + ' m')
+        : '') +
       (right < stage.clientWidth - 9 && b - t > 100
         ? line(right, t, b - t, 90, ((v - z) / 100).toFixed(2) + ' m')
         : '')

@@ -50,6 +50,14 @@ Drag or swipe to look. Hold W / S to move, A / D to sidestep, or use the joystic
 
 The model uses a 160 cm eye height and a 44 cm wide walker. Walls, windows and visible furniture footprints block movement. Interior doors are shown open and the balcony opens in the centre. The ceiling lights and city view are illustrative. The route is a simulation. Verify clearance in person, including chair travel and cabinet doors.
 
+## On your phone
+
+Open the same site in portrait or landscape. In portrait, swipe across the furniture strip and tap a piece to edit it. Drag the handle up for the full list or down for more drawing space. Tap the chevron to expand or collapse the panel. In landscape the list moves to the side. The expand icon hides it.
+
+Pinch around a point to zoom and move two fingers together to pan. Tap **Move** for the placement controls. Use the arrows to adjust the position along the plan axes and tap **1 cm** to switch to **5 cm**. Red positions cannot be saved. Choose **Place** to finish or **Store** to set the piece aside.
+
+In Walk, move with the left joystick and swipe elsewhere to look around. Tap the map icon to see your position. To bring an existing layout to another device, use **Save layout → Download layout** and then **Open layout file** on the other device.
+
 ## Controls
 
 Use the room menu for a close-up or **Whole apartment** to move pieces between rooms. The adjacent menu switches layouts. Drag open space to orbit, right-drag to pan and scroll or pinch to zoom.

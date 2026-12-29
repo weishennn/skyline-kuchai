@@ -2,10 +2,10 @@
 // cameras. Reconstruct points in camera space so the radius stays in cm.
 import * as T from 'three'
 
-export function daylight(renderer) {
+export function daylight(renderer, mobile = false) {
   if (!renderer) return () => {}
   const target = new T.WebGLRenderTarget(1, 1, {
-    samples: Math.min(4, renderer.capabilities.maxSamples),
+    samples: Math.min(mobile ? 2 : 4, renderer.capabilities.maxSamples),
     colorSpace: T.SRGBColorSpace,
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
   })
@@ -19,6 +19,7 @@ export function daylight(renderer) {
   }
   const material = new T.ShaderMaterial({
     uniforms,
+    defines: { AO_TAPS: mobile ? 16 : 24 },
     depthTest: false,
     depthWrite: false,
     vertexShader: `varying vec2 v;
@@ -55,8 +56,8 @@ export function daylight(renderer) {
         vec2 ray=vec2(sin(jitter*6.283),cos(jitter*6.283));
         vec2 reach=projection*(perspective?1./max(60.,-p.z):1.);
         float occ=0.;
-        for(int k=0;k<24;k++){
-          float fraction=(float(k)+jitter)/24.;
+        for(int k=0;k<AO_TAPS;k++){
+          float fraction=(float(k)+jitter)/float(AO_TAPS);
           float r=1.1+37.*fraction*fraction;
           vec2 where=v+ray*reach*r;
           vec3 delta=point(where)-p;
@@ -66,7 +67,7 @@ export function daylight(renderer) {
           occ+=shade*(1.-smoothstep(3.,68.,len));
           ray=mat2(-.737369,-.675490,.675490,-.737369)*ray;
         }
-        float visibility=exp(-occ*.112);
+        float visibility=exp(-occ*(2.688/float(AO_TAPS)));
         image.rgb*=visibility;
         image.rgb=pow(max(image.rgb,vec3(0.)), vec3(1.047))*1.045;
         // Soft shoulder on bright surfaces. Preserve the dark walnut grain.

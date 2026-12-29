@@ -1,3 +1,4 @@
+import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
 import * as T from 'three'
@@ -20,6 +21,15 @@ import {
   round,
 } from './plan.js'
 const mounted = (i) => i.y >= 90 && ['showcase', 'pegboard'].includes(i.form)
+const shortName = {
+  master: 'Master',
+  second: 'Bed 2',
+  third: 'Bed 3',
+  living: 'Living',
+  dining: 'Dining',
+  bath: 'Bath 1',
+  bath2: 'Bath 2',
+}
 const rad = Math.PI / 180
 const pos = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2]
 const wallWhite = '#f8f4eb'
@@ -109,14 +119,15 @@ export function createView(stage, get) {
   const canvas = stage.querySelector('canvas'),
     svg = stage.querySelector('svg.plan')
   try {
-    renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
-    renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1.5))
+    // Geometry already uses multisampling in daylight's render target. The
+    // canvas receives one full-screen pass and does not need a second MSAA buffer.
+    renderer = new T.WebGLRenderer({ canvas, alpha: true, preserveDrawingBuffer: true })
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
   } catch {
     get().mode = '2d'
   }
-  const renderLit = createDaylight(renderer)
+  const renderLit = createDaylight(renderer, phone.matches)
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-400, 400, 400, -400, 1, 10000),
     sun = lights(scene)
@@ -138,8 +149,17 @@ export function createView(stage, get) {
     az = 29,
     alt = 44,
     scheduled = false
-  let centerX = 0,
+  let offsetX = 0,
+    offsetY = 0,
+    centerX = 0,
     centerZ = 0
+  function resizeRenderer(walking) {
+    const cap = phone.matches ? (walking ? 1.25 : 1.8) : walking ? 1.45 : 2
+    const ratio = Math.min(cap, devicePixelRatio || 1.5)
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio)
+    if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
+      renderer.setSize(W, H, false)
+  }
   function updateScene() {
     const walking = get().mode === 'walk'
     const room = walking ? 'all' : get().room
@@ -149,7 +169,6 @@ export function createView(stage, get) {
     if (renderer) {
       renderer.shadowMap.autoUpdate = !walking
       renderer.shadowMap.needsUpdate = true
-      renderer.setPixelRatio(Math.min(walking ? 1.45 : 2, devicePixelRatio || 1.5))
     }
     if (shell) {
       for (const child of shell.children)
@@ -257,9 +276,12 @@ export function createView(stage, get) {
       [x, z] = pos(r)
     const w = r[2] - r[0],
       d = r[3] - r[1]
-    W = stage.clientWidth
-    H = stage.clientHeight
-    if (!W || !H) return
+    const width = stage.clientWidth,
+      height = stage.clientHeight
+    if (!width || !height) return
+    const resized = W !== width || H !== height
+    W = width
+    H = height
     canvas.hidden = top
     svg.style.display = top ? 'block' : 'none'
     if (mode === 'walk' && s.walk && renderer) {
@@ -280,19 +302,47 @@ export function createView(stage, get) {
       eye.rotation.set(pitch, -yaw, 0, 'YXZ')
       eye.updateProjectionMatrix()
       eye.updateMatrixWorld()
-      const ratio = renderer.getPixelRatio()
-      if (canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))
-        renderer.setSize(W, H, false)
+      resizeRenderer(true)
       renderLit(scene, eye)
       return
     }
     const has3d = !!renderer
     const el = document.querySelector('#scale')
     if (el) el.textContent = Math.round(zoom * 100) + '%'
+    const mobile = phone.matches
+    // Fit the projected extent in the unobstructed area of the stage. Both
+    // axes use the same scale even as a drawer resizes the stage.
+    function fit(spanX, spanY, desktopWidth, desktopHeight, shift) {
+      let width = desktopWidth,
+        height = desktopHeight
+      offsetX = 0
+      offsetY = shift
+      if (mobile) {
+        const plan = top || !has3d
+        const dimensions = plan || (s.overhead && s.dimensions && !all && room !== 'ledge')
+        const secondAxis = plan && room === 'master'
+        const horizontal = shortLandscape.matches
+        const upper = Math.min(H * 0.34, (horizontal ? 54 : 92) + (dimensions ? 16 : 0))
+        const lower = Math.min(H * 0.26, (horizontal ? 54 : 64) + (secondAxis ? 16 : 0))
+        const left = 22,
+          right = 22 + (secondAxis ? 25 : dimensions ? 6 : 0)
+        width = Math.max(60, W - left - right)
+        height = Math.max(60, H - upper - lower)
+        offsetX = (left - right) / 2
+        offsetY = (upper - lower) / 2
+      }
+      const next = Math.max(0.02, Math.min(width / spanX, height / spanY) * zoom)
+      if (mobile && resized) {
+        panX *= next / scale
+        panY *= next / scale
+      }
+      scale = next
+    }
     if (top || !has3d) {
-      scale = Math.max(0.02, Math.min((W - (W < 580 ? 86 : 110)) / (w + 55), (H - 153) / (d + 55)) * zoom)
-      centerX = x - panX / scale
-      centerZ = z - (panY + (W < 580 ? 8 : 0)) / scale
+      const padding = mobile ? 40 : 55
+      fit(w + padding, d + padding, W - (W < 580 ? 86 : 110), H - 153, W < 580 ? 8 : 0)
+      centerX = x - (panX + offsetX) / scale
+      centerZ = z - (panY + offsetY) / scale
       const draft = s.trial
         ? {
             ...s,
@@ -303,7 +353,7 @@ export function createView(stage, get) {
             }),
           }
         : s
-      drawPlan(svg, draft, scale, W, H, centerX, centerZ)
+      drawPlan(svg, draft, scale, W, H, centerX, centerZ, mobile)
     } else {
       const a = az * rad,
         e = alt * rad,
@@ -317,19 +367,14 @@ export function createView(stage, get) {
       const spanY = ((w + 36) * Math.abs(sa) + (d + 36) * Math.abs(ca)) * se + (tall + 16) * ce
       const flat = s.overhead
       const margin = flat ? (all ? 28 : W < 580 ? 64 : 100) : W < 580 ? 26 : 60
-      scale = Math.min((W - margin) / spanX, (H - (H < 520 ? 72 : 106)) / spanY) * zoom
-      if (flat)
-        scale =
-          Math.min((W - margin) / spanX, (H - (H < 460 ? 92 : W < 580 ? 164 : all ? 127 : 174)) / spanY) *
-          zoom
-      scale = Math.max(0.02, scale)
+      const vertical = flat ? (H < 460 ? 92 : W < 580 ? 164 : all ? 127 : 174) : H < 520 ? 72 : 106
+      fit(spanX, spanY, W - margin, H - vertical, flat ? (W < 580 ? 21 : 9) : 0)
       const hw = W / scale / 2,
         hh = H / scale / 2
-      camera.left = -hw - panX / scale
-      camera.right = hw - panX / scale
-      const shift = flat ? (W < 580 ? 21 : 9) : 0
-      camera.top = hh + (panY + shift) / scale
-      camera.bottom = -hh + (panY + shift) / scale
+      camera.left = -hw - (panX + offsetX) / scale
+      camera.right = hw - (panX + offsetX) / scale
+      camera.top = hh + (panY + offsetY) / scale
+      camera.bottom = -hh + (panY + offsetY) / scale
       const target = new T.Vector3(x, all ? 94 : 119, z)
       camera.position.copy(target).addScaledVector(dir, 2600)
       // A true orthographic top view shares both axes with the plan.
@@ -363,13 +408,7 @@ export function createView(stage, get) {
           i.id === s.selected || s.wall === 'high' || (s.wall === 'auto' && alt < 77 && face > 0.05 && !all)
       }
       selection(!s.trial && s.items.find((i) => i.id === s.selected))
-      if (
-        canvas.clientWidth !== W ||
-        canvas.clientHeight !== H ||
-        canvas.width !== Math.floor(W * renderer.getPixelRatio()) ||
-        canvas.height !== Math.floor(H * renderer.getPixelRatio())
-      )
-        renderer.setSize(W, H, false)
+      resizeRenderer(false)
       renderLit(scene, camera)
     }
     s.annotationAngle = az
@@ -438,6 +477,19 @@ export function createView(stage, get) {
     return src
   }
   new ResizeObserver(draw).observe(stage)
+  function gesture([x, y], [u, v], factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return
+    const next = Math.min(5, Math.max(0.35, zoom * factor))
+    const ratio = next / zoom
+    // Track the world point under the two fingers even between animation
+    // frames. Both the plan and the 3D editor are orthographic projections.
+    const cx = W / 2 + offsetX,
+      cy = H / 2 + offsetY
+    panX = u - cx + (cx + panX - x) * ratio
+    panY = v - cy + (cy + panY - y) * ratio
+    zoom = next
+    draw()
+  }
   function reset() {
     zoom = 1
     panX = panY = 0
@@ -466,6 +518,7 @@ export function createView(stage, get) {
     pick,
     thumb,
     reset,
+    gesture,
     has3d: !!renderer,
     pan(dx, dy) {
       panX += dx
@@ -479,6 +532,10 @@ export function createView(stage, get) {
       draw()
     },
     zoom(k) {
+      if (phone.matches) {
+        const anchor = [W / 2 + offsetX, H / 2 + offsetY]
+        return gesture(anchor, anchor, k)
+      }
       zoom = Math.min(5, Math.max(0.35, zoom * k))
       draw()
     },
@@ -494,10 +551,10 @@ export function createView(stage, get) {
     },
   }
 }
-function drawPlan(svg, s, k, w, h, x, z) {
+function drawPlan(svg, s, k, w, h, x, z, mobile) {
   const all = s.room === 'all'
   svg.setAttribute('viewBox', [x - w / 2 / k, z - h / 2 / k, w / k, h / k].join(' '))
-  const font = Math.min(all ? 21 : 14, 12 / k),
+  const font = mobile ? 11 / k : Math.min(all ? 21 : 14, 12 / k),
     pen = 1.2 / k
   const path = (d, stroke = '#938573', width = pen) =>
     '<path fill="none" stroke="' + stroke + '" stroke-width="' + width + '" d="' + d + '"/>'
@@ -879,8 +936,11 @@ function drawPlan(svg, s, k, w, h, x, z) {
           id === 'dining' && visible.some((i) => i.room === 'dining')
             ? room[1] + (mid - room[1]) * 0.34
             : mid,
-        name = roomName(id),
+        title = roomName(id),
+        name =
+          mobile && (title.length * 0.55 + 1) * font > room[2] - room[0] ? shortName[id] || title : title,
         cw = font * (name.length * 0.55 + 1)
+      if (mobile && (cw > room[2] - room[0] || font * 2 > room[3] - room[1])) continue
       markup +=
         '<g data-room="' +
         id +
@@ -890,20 +950,23 @@ function drawPlan(svg, s, k, w, h, x, z) {
         '</g>'
     }
   const [a, b, c, d] = bounds(s.room),
-    dy = b - 34,
-    dx = c + 34
+    gap = mobile ? 20 + 13 / k : 34,
+    dy = b - gap,
+    dx = c + gap
   const dim = (x, y, u, v, n) =>
-    '<g transform="translate(' +
-    x +
-    ' ' +
-    y +
-    ') rotate(' +
-    (v ? 90 : 0) +
-    ')">' +
-    path('M0 -6v12 M0 0h' + u + ' M' + u + ' -6v12') +
-    rec(u / 2 - font * 2.4, -font, font * 4.8, font * 2, '#f6f5f1', 'none', 3) +
-    label(u / 2, font * 0.36, n) +
-    '</g>'
+    mobile && u * k < 56
+      ? ''
+      : '<g transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ') rotate(' +
+        (v ? 90 : 0) +
+        ')">' +
+        path('M0 -6v12 M0 0h' + u + ' M' + u + ' -6v12') +
+        rec(u / 2 - font * 2.4, -font, font * 4.8, font * 2, '#f6f5f1', 'none', 3) +
+        label(u / 2, font * 0.36, n) +
+        '</g>'
   markup += dim(all ? 0 : a, dy, all ? 930 : c - a, false, all ? '9.30 m' : ((c - a) / 100).toFixed(2) + ' m')
   markup += dim(
     dx,
@@ -913,6 +976,8 @@ function drawPlan(svg, s, k, w, h, x, z) {
     all ? '10.50 m' : ((d - b) / 100).toFixed(2) + ' m',
   )
   if (s.room === 'master')
-    markup += dim(a, d + 32, 200, false, '2.00 m') + dim(c + 34 + font * 3.7, b, 320, true, '3.20 m')
+    markup +=
+      dim(a, d + (mobile ? gap : 32), 200, false, '2.00 m') +
+      dim(dx + font * (mobile ? 2 : 3.7), b, 320, true, '3.20 m')
   svg.innerHTML = markup
 }

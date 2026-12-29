@@ -15,7 +15,7 @@ export function createMover(state, view, { commit, changeTool, toast, ui }) {
     current = null
     state.trial = null
     pad.hidden = true
-    document.body.classList.remove('placing')
+    document.body.classList.remove('placing', 'tap-place')
     outline.innerHTML = ''
     drop = false
     pending = false
@@ -41,6 +41,7 @@ export function createMover(state, view, { commit, changeTool, toast, ui }) {
     pending = drag
     pad.hidden = false
     document.body.classList.add('placing')
+    document.body.classList.toggle('tap-place', !drag)
     $('#toast').textContent = ''
     state.trial = trialPose(start, start.x, start.z, room, state.items, false)
     view.updateItems()
@@ -99,6 +100,7 @@ export function createMover(state, view, { commit, changeTool, toast, ui }) {
   function save(store = false) {
     if (!current) return
     if (state.trial.reason && !store) {
+      document.body.classList.add('tap-place')
       pending = false
       show()
       return

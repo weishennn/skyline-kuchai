@@ -49,6 +49,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
     last = 0,
     drag = null,
     padId = null,
+    mapReady = false,
     lastNotice = -Infinity
   const running = () => state.mode === 'walk'
   function update() {
@@ -117,6 +118,14 @@ export function createTour(state, view, { leave, toast, closePop }) {
     if (id === 'ledge') id = 'all'
     if (!jump(id) && !jump('all')) return false
     hud.hidden = false
+    if (!mapReady) {
+      // Keep the centre of smaller screens free until the map is requested.
+      $('#mini').classList.toggle(
+        'collapsed',
+        getComputedStyle(hud).getPropertyValue('--small-walk').trim() === '1',
+      )
+      mapReady = true
+    }
     $('#guide').innerHTML = ''
     $('#marks').innerHTML = ''
     $('#toast').textContent = ''
@@ -133,6 +142,8 @@ export function createTour(state, view, { leave, toast, closePop }) {
   function stop() {
     keys.clear()
     v = [0, 0]
+    if (drag && stage.hasPointerCapture(drag.id)) stage.releasePointerCapture(drag.id)
+    if (padId !== null && pad.hasPointerCapture(padId)) pad.releasePointerCapture(padId)
     drag = null
     padId = null
     goal = null
@@ -212,20 +223,26 @@ export function createTour(state, view, { leave, toast, closePop }) {
   addEventListener('keydown', key)
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()))
   addEventListener('blur', stop)
+  addEventListener('resize', stop)
+  addEventListener('pagehide', stop)
   document.addEventListener('visibilitychange', stop)
   function steer(e) {
     const r = pad.getBoundingClientRect(),
       x = e.clientX - r.left - r.width / 2,
       y = e.clientY - r.top - r.height / 2
-    const d = Math.max(r.width * 0.31, Math.hypot(x, y))
-    v = [x / d, y / d]
+    // A small dead zone lets a thumb rest on the stick while looking around.
+    const d = Math.hypot(x, y)
+    const strength = Math.max(0, Math.min(1, (d / r.width - 0.05) / 0.26))
+    v = d ? [(x / d) * strength, (y / d) * strength] : [0, 0]
     thumb.style.transform = 'translate(' + v[0] * r.width * 0.29 + 'px,' + v[1] * r.width * 0.29 + 'px)'
     schedule()
   }
   pad.onpointerdown = (e) => {
+    if (!running() || padId !== null) return
     closePop()
     e.preventDefault()
     goal = null
+    if (drag) drag.steering = true
     padId = e.pointerId
     pad.setPointerCapture(padId)
     steer(e)
@@ -248,25 +265,26 @@ export function createTour(state, view, { leave, toast, closePop }) {
     closePop()
     goal = null
     stage.setPointerCapture(e.pointerId)
-    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, turn: false }
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, turn: false, steering: padId !== null }
   }
   function move(e) {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
-    if (!drag.turn && Math.hypot(dx, dy) < 4) return
+    if (!drag.turn && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 6 : 4)) return
     drag.x = e.clientX
     drag.y = e.clientY
     drag.turn = true
     const p = state.walk
-    const sensitivity = 2.6 / Math.max(415, stage.clientWidth)
+    const sensitivity = 2.6 / Math.max(415, stage.clientWidth, stage.clientHeight * 0.7)
     p.yaw -= dx * sensitivity
     p.pitch = Math.min(1.24, Math.max(-1.37, p.pitch + dy * sensitivity))
     update()
   }
   function up(e) {
     if (drag?.id !== e.pointerId) return
-    if (!drag.turn && e.type === 'pointerup') {
+    // Lifting the look thumb must never issue a tap-to-walk goal.
+    if (!drag.turn && !drag.steering && e.type === 'pointerup') {
       const r = stage.getBoundingClientRect()
       goal = view.walkTarget(e.clientX - r.left, e.clientY - r.top)
       if (goal) schedule()
@@ -274,5 +292,6 @@ export function createTour(state, view, { leave, toast, closePop }) {
     }
     drag = null
   }
+  stage.addEventListener('lostpointercapture', up)
   return { enter, exit, jump, stop, down, move, up }
 }

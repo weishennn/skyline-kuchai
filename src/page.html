@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-title" content="Skyline Kuchai" />
     <title>Skyline Kuchai · Apartment planner</title>
     <meta
       name="description"
@@ -86,6 +88,14 @@
           <em></em><button class="icon" data-a="reset" title="Fit to view"><i data-i="Scan"></i></button>
         </div>
         <div id="placeBar" hidden>
+          <div id="nudges" class="float" role="group" aria-label="Fine positioning along floor plan axes">
+            <button data-a="step" aria-label="Change nudge step">1 cm</button>
+            <em></em>
+            <button data-a="nudge:left" aria-label="Nudge left"><i data-i="ArrowLeft"></i></button>
+            <button data-a="nudge:up" aria-label="Nudge up"><i data-i="ArrowUp"></i></button>
+            <button data-a="nudge:down" aria-label="Nudge down"><i data-i="ArrowDown"></i></button>
+            <button data-a="nudge:right" aria-label="Nudge right"><i data-i="ArrowRight"></i></button>
+          </div>
           <div id="placeStatus" role="status"></div>
           <div class="place-actions float">
             <button data-a="stopPlace" title="Cancel placement" aria-label="Cancel placement">
@@ -131,7 +141,13 @@
         </div>
         <div id="toast" role="status"></div>
       </section>
-      <aside id="sidebar"></aside>
+      <aside id="tray" aria-label="Furniture editor">
+        <button id="grip" aria-controls="sidebar" aria-label="Resize furniture panel"><span></span></button>
+        <button id="trayToggle" aria-controls="sidebar" aria-label="Expand furniture panel">
+          <i data-i="ChevronUp"></i>
+        </button>
+        <div id="sidebar"></div>
+      </aside>
     </main>
     <div id="popover" hidden></div>
     <dialog id="dialog"></dialog>

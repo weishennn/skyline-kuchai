@@ -15,7 +15,8 @@ const fonts = ['inter', 'manrope']
       `@font-face{font-family:${face};src:url(data:font/woff2;base64,${read('node_modules/@fontsource-variable/' + face + '/files/' + face + '-latin-wght-normal.woff2').toString('base64')});font-weight:100 900;font-display:swap}`,
   )
   .join('')
-const css = fonts + read('src/style.css', 'utf8')
+const css =
+  fonts + ['style', 'mobile', 'mobile-walk'].map((name) => read('src/' + name + '.css', 'utf8')).join('\n')
 const page = read('src/page.html', 'utf8')
   .replace('<!--CSS-->', () => '<style>' + css + '</style>')
   .replace(
