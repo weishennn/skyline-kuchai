@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Skyline Kuchai · Apartment planner</title>
+    <meta
+      name="description"
+      content="Explore and furnish a scaled model of Skyline Kuchai Type C in 3D or plan view."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23ba542b'/%3E%3Cpath d='M8 30V14l12-7 12 7v16l-12 5-12-5m12 5V19l12-5m-12 5L8 14' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E"
+    />
+    <!--CSS-->
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          viewBox="0 0 40 42"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.4"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3.5 30V12L20 2.5 36.5 12V30L20 39.5Z" />
+          <path d="M3.5 12 20 21.5 36.5 12M20 21.5v18M12 16.75v10l8 4.6m8-14.6v10L20 31.35M12 7l16 9.75" />
+        </svg>
+        <div>
+          Skyline Kuchai<small>Type C <b>·</b> 920 sq ft</small>
+        </div>
+      </div>
+      <nav class="modes" aria-label="View">
+        <button data-a="3d"><i data-i="Box"></i>3D<span> view</span></button>
+        <button data-a="2d"><i data-i="Scan"></i><span>Floor plan</span><b>2D</b></button>
+      </nav>
+      <div class="actions">
+        <button data-a="undo" class="icon" title="Undo (⌘Z)"><i data-i="Undo2"></i></button>
+        <button data-a="redo" class="icon" title="Redo (⌘⇧Z)"><i data-i="Redo2"></i></button><em></em>
+        <button data-a="save" class="primary dark" title="Save or open a layout">
+          <i data-i="Save"></i><span>Save layout</span><i data-i="ChevronDown"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="workspace">
+        <div id="stage" tabindex="0" aria-label="Interactive apartment editor">
+          <canvas></canvas><svg class="plan" xmlns="http://www.w3.org/2000/svg"></svg><svg id="guide"></svg>
+          <div id="marks"></div>
+        </div>
+        <div class="top-left">
+          <button data-a="room" class="float room">
+            <i data-i="DoorOpen"></i><span id="roomName">Master bedroom</span><i data-i="ChevronDown"></i>
+          </button>
+          <button data-a="layouts" class="layout">
+            <i data-i="Layers"></i><span id="layoutName">Plan layout</span><i data-i="ChevronDown"></i>
+          </button>
+        </div>
+        <div class="top-right">
+          <button class="icon float" data-a="settings" title="View settings">
+            <i data-i="SlidersHorizontal"></i>
+          </button>
+          <button class="icon float" data-a="expand" title="Expand canvas"><i data-i="Maximize"></i></button>
+        </div>
+        <div class="tools float">
+          <button class="icon active" data-a="select" title="Select and move (V)">
+            <i data-i="MousePointer2"></i>
+          </button>
+          <button class="icon" data-a="pan" title="Pan (H)"><i data-i="Hand"></i></button>
+          <button class="icon" data-a="measure" title="Measure between floor points (M)">
+            <i data-i="Ruler"></i>
+          </button>
+          <em></em><button class="icon" data-a="wall" title="Cycle wall height"><i data-i="Box"></i></button>
+        </div>
+        <div id="hint"></div>
+        <div class="zoom float">
+          <button class="icon" data-a="minus" title="Zoom out"><i data-i="Minus"></i></button>
+          <button id="scale" data-a="reset" title="Reset camera">100%</button>
+          <button class="icon" data-a="plus" title="Zoom in"><i data-i="Plus"></i></button>
+          <em></em><button class="icon" data-a="reset" title="Fit to view"><i data-i="Scan"></i></button>
+        </div>
+        <div id="toast" role="status"></div>
+      </section>
+      <aside id="sidebar"></aside>
+    </main>
+    <div id="popover" hidden></div>
+    <dialog id="dialog"></dialog>
+    <input type="file" id="import" accept=".json,application/json" hidden />
+    <!--JS-->
+  </body>
+</html>

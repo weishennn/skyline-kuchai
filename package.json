@@ -1,0 +1,21 @@
+{
+  "name": "skyline-kuchai",
+  "version": "1.0.0",
+  "description": "Skyline Kuchai • Type C interactive apartment planner",
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test",
+    "start": "node serve.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
+    "three": "^0.188.0"
+  },
+  "private": true
+}
