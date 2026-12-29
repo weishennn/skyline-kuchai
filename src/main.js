@@ -1613,6 +1613,9 @@ function action(value, el) {
     case 'recenter':
       tour.jump(state.walk.room || state.room)
       break
+    case 'pace':
+      tour.cyclePace()
+      break
     case 'minimap':
       $('#mini').classList.toggle('collapsed')
       break
@@ -1620,7 +1623,7 @@ function action(value, el) {
       tour.stop()
       showDialog(
         'Walk through the apartment',
-        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. The MALM 165 layout leaves a 54 cm aisle past the wardrobe and 47 cm behind tucked chairs. Pulling both chairs 30 cm out closes the path.</p><p>Press Escape or tap Exit walk to return to editing.</p>',
+        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it. Tap the speed button to switch between 1×, 1.5× and 2×. Hold Shift for 2× or push the joystick gently for finer movement.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. The MALM 165 layout leaves a 54 cm aisle past the wardrobe and 47 cm behind tucked chairs. Pulling both chairs 30 cm out closes the path.</p><p>Press Escape or tap Exit walk to return to editing.</p>',
       )
       break
     case '3d':

@@ -1,6 +1,27 @@
 import { masterGap } from './placement.js'
 import { studio, furnished, walls, rects, box, roomName } from './plan.js'
 import { moveWalker, roomAt, walkStart } from './walk.js'
+import { lengthLabel } from './units.js'
+import { walkDoorRects } from './doors.js'
+
+const paceKey = 'skyline-walk-speed'
+const speeds = [1, 1.5, 2]
+export function walkMotion(yaw, strafe, ahead, seconds, pace, goalVector) {
+  // The same rate applies to keyboard, touch and floor destinations.
+  // Keep partial stick input proportional, and cap diagonals at full speed.
+  const step = 115 * pace * Math.max(0, Math.min(seconds, 0.1))
+  if (goalVector) {
+    const remaining = Math.hypot(...goalVector)
+    if (remaining <= step) return [...goalVector, true]
+    return [(goalVector[0] * step) / remaining, (goalVector[1] * step) / remaining, false]
+  }
+  const scale = step / Math.max(1, Math.hypot(strafe, ahead))
+  return [
+    (strafe * Math.cos(yaw) + ahead * Math.sin(yaw)) * scale,
+    (strafe * Math.sin(yaw) - ahead * Math.cos(yaw)) * scale,
+    false,
+  ]
+}
 
 const $ = (q) => document.querySelector(q)
 const radians = Math.PI / 180
@@ -34,6 +55,7 @@ function mapMarkup(items) {
         ),
       )
       .join('') +
+    walkDoorRects.map((door) => rect(door, '#785439')).join('') +
     '<g id="walker"><path d="M0 0L-103 -162Q0 -214 103 -162Z" fill="#dd602c" opacity=".28"/><circle r="42" fill="white"/><circle r="34" fill="#c75324"/><path d="M0 -24L18 14L0 6L-18 14Z" fill="white"/></g>'
   )
 }
@@ -43,6 +65,25 @@ export function createTour(state, view, { leave, toast, closePop }) {
     thumb = $('#stick'),
     hud = $('#tourHud')
   const keys = new Set()
+  let pace = 1.5
+  try {
+    const saved = Number(localStorage.getItem(paceKey))
+    if (speeds.includes(saved)) pace = saved
+  } catch {}
+  function speedLabel() {
+    const button = $('#pace')
+    button.textContent = pace + '×'
+    button.setAttribute('aria-label', 'Walking speed ' + pace + '×. Tap to change')
+  }
+  function cyclePace() {
+    pace = speeds[(speeds.indexOf(pace) + 1) % speeds.length]
+    try {
+      localStorage.setItem(paceKey, String(pace))
+    } catch {}
+    speedLabel()
+    toast('Walking speed · ' + pace + '×')
+  }
+  speedLabel()
   let v = [0, 0],
     goal = null,
     handle = null,
@@ -161,26 +202,22 @@ export function createTour(state, view, { leave, toast, closePop }) {
       stop()
       return
     }
-    const dt = Math.min(0.06, Math.max(0.005, (now - last) / 1000))
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
     const p = state.walk,
       k = (key) => Number(keys.has(key))
     p.yaw += dt * 1.7 * (k('arrowright') - k('arrowleft') + k('e') - k('q'))
     const strafe = v[0] + k('d') - k('a')
     const ahead = -v[1] + k('w') - k('s') + k('arrowup') - k('arrowdown')
-    const speed = (keys.has('shift') ? 185 : 115) * dt
-    let dx = strafe * Math.cos(p.yaw) + ahead * Math.sin(p.yaw)
-    let dz = strafe * Math.sin(p.yaw) - ahead * Math.cos(p.yaw)
-    const length = Math.max(1, Math.hypot(dx, dz))
-    dx *= speed / length
-    dz *= speed / length
-    if (goal) {
-      const d = Math.hypot(goal[0] - p.x, goal[1] - p.z)
-      const a = Math.min(1, speed / Math.max(d, 0.01))
-      dx = (goal[0] - p.x) * a
-      dz = (goal[1] - p.z) * a
-      if (d < speed + 1) goal = null
-    }
+    const [dx, dz, arrived] = walkMotion(
+      p.yaw,
+      strafe,
+      ahead,
+      dt,
+      keys.has('shift') ? 2 : pace,
+      goal && [goal[0] - p.x, goal[1] - p.z],
+    )
+    if (arrived) goal = null
     if (dx || dz) {
       const [x, z] = moveWalker([p.x, p.z], dx, dz, state.items)
       if (Math.hypot(x - p.x, z - p.z) < 0.04 && Math.hypot(dx, dz) > 0.04) {
@@ -190,7 +227,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
           const gap = p.room === 'master' ? masterGap(state.items, p) : null
           toast(
             gap !== null && gap < 44
-              ? gap + ' cm gap · The walker needs 44 cm'
+              ? lengthLabel(gap) + ' gap · Needs ' + lengthLabel(44)
               : 'Path blocked · Try another direction',
           )
         }
@@ -216,7 +253,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
       return
     e.preventDefault()
     closePop()
-    goal = null
+    if (k !== 'shift') goal = null
     keys.add(k)
     schedule()
   }
@@ -293,5 +330,5 @@ export function createTour(state, view, { leave, toast, closePop }) {
     drag = null
   }
   stage.addEventListener('lostpointercapture', up)
-  return { enter, exit, jump, stop, down, move, up }
+  return { enter, exit, jump, stop, down, move, up, cyclePace }
 }

@@ -142,7 +142,9 @@ export function dimensionOverlay(s, screen, width, height, occupied = [], compac
         const name = s.mode === '2d' || s.labels || !all ? shortRoom[id] || roomName(id) : ''
         const stagger = flat && all && Math.abs(screen(245, 645)[0] - screen(85, 645)[0]) < 91
         const dy = stagger ? (id === 'bath' ? -24 : id === 'bath2' ? 24 : 0) : 0
-        card(cx, cy + dy, [r - x, b - z], { name, room: id, tiny: small || width < 860, allowMove: flat })
+        // Keep the second bath label clear of the adjacent bedroom on phones.
+        const column = stagger && id === 'bath2' ? Math.min(cx, screen(468, 645)[0] - (small ? 78 : 101)) : cx
+        card(column, cy + dy, [r - x, b - z], { name, room: id, tiny: small || width < 860, allowMove: flat })
       }
     }
   } else {

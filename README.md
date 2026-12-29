@@ -59,7 +59,7 @@ The sample queen frames assume a 150 × 200 cm mattress. The slim cupboards suit
 
 [Start in the master bedroom](https://weishennn.github.io/skyline-kuchai/?walk=master) or [start at the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer). These links use your current layout. [Preview Clear aisle](https://weishennn.github.io/skyline-kuchai/?walk=master&preview=aisle) to see the alternative without changing your edits. In the editor, choose **Walk** to start in the room you are viewing.
 
-Drag or swipe to look. Hold W / S to move, A / D to sidestep, or use the joystick. Arrow keys move and turn. Tap visible floor to walk straight toward it. The room menu changes starting point and the mini map tracks your location. Exit walk or press Escape to edit again.
+Drag or swipe to look. Hold W / S to move, A / D to sidestep, or use the joystick. Arrow keys move and turn. Tap visible floor to walk straight toward it. Walking starts at **1.5×** the previous pace. Tap the speed control to cycle between 1×, 1.5× and 2× on this device. Hold Shift for 2×. Move the stick gently to ease through tight spaces. The room menu changes starting point and the mini map tracks your location. Exit walk or press Escape to edit again.
 
 The model uses a 160 cm eye height and a 44 cm wide walker. Walls, windows and visible furniture footprints block movement. Interior doors are shown open and the balcony opens in the centre. The ceiling lights and city view are illustrative. The route is a simulation. Verify clearance in person, including chair travel and cabinet doors.
 
