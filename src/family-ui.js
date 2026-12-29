@@ -4,9 +4,9 @@ const lastKey = 'skyline-kuchai-last-family'
 const labels = {
   connecting: ['Connecting', 'Opening the family layout…'],
   saving: ['Saving…', 'Saving changes for everyone…'],
-  saved: ['Family · Saved', 'Anyone who opens the website can edit this layout.'],
+  saved: ['Family · Saved', 'Anyone with the link can edit. Compatible changes save together.'],
   waiting: ['New edits', 'Finish editing to see the new layout.'],
-  conflict: ['Review edits', 'Someone else saved changes first.'],
+  conflict: ['Review edits', 'Some changes conflict. Open Save to choose what to keep.'],
   offline: ['Offline', 'Waiting to reconnect. Retrying automatically.'],
   invalid: ['Check link', 'Open the GitHub homepage to sync.'],
   rejected: ['Check layout', 'This edit could not sync. Undo or reduce the layout size.'],
@@ -45,7 +45,12 @@ export function workspace(offline) {
 
 // Carry over a previously synced family's pending draft. Never import a
 // device-only layout into the public plan when its owner visits the homepage.
-export function familyCache(storage, storeKey, previous) {
+export function familyCache(storage, storeKey, previous, tab) {
+  // A second tab can have its own unsynced edit on this same device.
+  try {
+    const draft = (tab ?? window.sessionStorage).getItem(storeKey)
+    if (draft) return draft
+  } catch {}
   const current = storage.getItem(storeKey)
   if (current || !isFamilyId(previous)) return current
   return storage.getItem('skyline-family-' + previous)
@@ -73,12 +78,17 @@ export function connectFamily({
     available,
     apply,
     cache(record) {
+      const encoded = JSON.stringify(record)
+      try {
+        if (record.mutation) sessionStorage.setItem(storeKey, encoded)
+        else sessionStorage.removeItem(storeKey)
+      } catch {}
       try {
         const old = JSON.parse(localStorage.getItem(storeKey))
         // A second tab polling the server cannot clear this tab's offline draft.
         if (!record.mutation && old?.mutation && old.mutation !== ownDraft) return
         if (!record.mutation && old?.base > record.base) return
-        localStorage.setItem(storeKey, JSON.stringify(record))
+        localStorage.setItem(storeKey, encoded)
         ownDraft = record.mutation
         local = true
       } catch {
@@ -124,7 +134,7 @@ export function connectFamily({
     const pending = controller.phase === 'conflict'
     return (
       (message || '') +
-      (pending ? menu('reviewEdits', 'TriangleAlert', 'Review both versions') : '') +
+      (pending ? menu('reviewEdits', 'TriangleAlert', 'Review conflicting edits') : '') +
       (['offline', 'waiting', 'rejected'].includes(controller.phase)
         ? menu(
             'retrySync',
@@ -181,11 +191,20 @@ export function connectFamily({
     }
   }
   function review() {
+    const conflict = controller.conflict
+    if (!conflict) return
+    if (!available()) return toast('Finish the current edit first')
+    const targeted = !!conflict.ours
     showDialog(
-      'Two layouts to review',
-      '<p>Your edit is still on this device. A family member has saved a newer version since you started editing.</p><p>Using theirs discards your unsynced edit. Saving yours keeps theirs in version history.</p>' +
-        primary('chooseFamily', 'RefreshCcw', 'Use family layout') +
-        primary('chooseMine', 'Save', 'Save my version for everyone', true),
+      'Review edits',
+      '<p class="fit-warning" style="white-space:pre-line;overflow-wrap:anywhere">' +
+        esc(conflict.issue) +
+        '</p>' +
+        (targeted
+          ? '<p>Choose which changes to keep for the items above. Other compatible edits from both sides will be saved together.</p>'
+          : '<p>Choose one complete layout. Using the family layout discards your unsynced changes. Saving yours keeps the previous layout in version history.</p>') +
+        primary('chooseFamily', 'RefreshCcw', targeted ? 'Keep family changes' : 'Use family layout') +
+        primary('chooseMine', 'Save', targeted ? 'Keep my changes' : 'Save my layout for everyone', true),
     )
   }
   async function restore(id) {
@@ -211,7 +230,7 @@ export function connectFamily({
       if (!dialog.open || !confirm.isConnected || pause()) return
       dialog.close()
       apply(selected, true)
-      controller.edit(selected)
+      controller.edit(selected, { replace: true })
       await controller.sync()
     } catch {
       if (dialog.open && confirm.isConnected)
@@ -224,7 +243,10 @@ export function connectFamily({
         copy()
         break
       case 'retrySync':
-        if (controller.phase === 'waiting') controller.acceptWaiting()
+        if (controller.phase === 'waiting' && !available()) {
+          toast('Finish the current edit first')
+          break
+        }
         controller.sync()
         break
       case 'versions':
@@ -259,11 +281,11 @@ export function connectFamily({
   window.addEventListener('focus', check)
   document.addEventListener('visibilitychange', () => (document.hidden ? flush() : check()))
   window.addEventListener('pagehide', flush)
-  setInterval(check, 6000)
+  setInterval(check, 3000)
   return {
     action,
     display,
     start: controller.sync,
-    save: (snapshot) => controller.edit(familyPlan(snapshot)),
+    save: (snapshot, replace = false) => controller.edit(familyPlan(snapshot), { replace }),
   }
 }

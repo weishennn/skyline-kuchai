@@ -103,6 +103,8 @@ import {
 import { createTour } from './tour.js'
 import { createView } from './view.js'
 import { workspace, connectFamily, familyCache } from './family-ui.js'
+import { identify, validId } from './coedit.js'
+import { familyPlan, rebaseStack } from './cloud.js'
 import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
 import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
 import { dimensionOverlay } from './dimensions.js'
@@ -311,6 +313,7 @@ function restore(data) {
     !Object.keys(layouts).includes(layout)
   )
     throw Error('Invalid file')
+  const used = new Set()
   const valid = items.map((i) => {
     if (
       !types.includes(i.key) ||
@@ -322,7 +325,11 @@ function restore(data) {
       !/^#[0-9a-f]{6}$/i.test(i.color)
     )
       throw Error('Invalid item')
+    let id = i.uid ?? i.id
+    if (!validId(id) || used.has(id)) id = crypto.randomUUID()
+    used.add(id)
     return make(modelKey(i), i.room, i.x, i.z, i.r, {
+      id,
       name: i.name.slice(0, 80),
       color: i.color,
       detail: String(i.detail || '').slice(0, 110),
@@ -350,12 +357,12 @@ try {
   hasStudio = !!localStorage.getItem(studioKey)
   hasEarlier = !!localStorage.getItem(olderKey)
   hasFurnished = !!localStorage.getItem(furnishedKey)
-  const saved =
-    connection && !connection.key
-      ? familyCache(localStorage, storeKey, oldFamily)
-      : localStorage.getItem(storeKey)
+  const saved = connection
+    ? familyCache(localStorage, storeKey, connection.key ? null : oldFamily)
+    : localStorage.getItem(storeKey)
   if (saved && connection) {
     const record = JSON.parse(saved)
+    record.plan = identify(record.plan, record.base)
     restore(JSON.stringify(record.plan))
     initial = record
   } else if (saved) restore(saved)
@@ -438,8 +445,8 @@ function remember(s = snapshot()) {
   if (undo.length > 70) undo.shift()
   redo = []
 }
-function persist() {
-  if (family) return family.save(snapshot())
+function persist(replace = false) {
+  if (family) return family.save(snapshot(), replace)
   try {
     localStorage.setItem(storeKey, snapshot())
     local = true
@@ -458,10 +465,10 @@ function commit(edit, dirty = true) {
   remember()
   edit()
   state.dirty = dirty
-  saveChange()
+  saveChange(!dirty)
 }
-function saveChange() {
-  persist()
+function saveChange(replace = false) {
+  persist(replace)
   view.updateItems()
   ui()
 }
@@ -1102,6 +1109,9 @@ function detail(i) {
     '<button class="menu remove" data-a="delete">' +
     icon('Trash2') +
     'Remove item</button></div>'
+  $('#edit').oninput = (e) => {
+    e.currentTarget.dataset.touched = 'true'
+  }
   $('#edit').onsubmit = (e) => {
     e.preventDefault()
     const f = new FormData(e.target),
@@ -1907,7 +1917,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>The cm / ft button toggles room and furniture sizes on this device. Feet are decimal. Tap a piece for height and nearby gaps. View settings → All dimensions lists walls, doors, windows and furniture by room.</p><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>The cm / ft button toggles room and furniture sizes on this device. Feet are decimal. Tap a piece for height and nearby gaps. View settings → All dimensions lists walls, doors, windows and furniture by room.</p><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Independent edits save together. Choose Review edits if two changes conflict. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -1934,7 +1944,7 @@ $('#import').onchange = async (e) => {
     const before = snapshot()
     restore(await f.text())
     remember(before)
-    persist()
+    persist(true)
     changeRoom('all')
     toast(
       state.items.some((i) => i.parked) ? 'Layout loaded · Stored pieces are in Storage.' : 'Layout loaded',
@@ -2304,19 +2314,36 @@ if (connection) {
         openPop('save', $('header [data-a="save"]'))
       }
     },
-    available: () => !drag && !mover.active() && !state.selected && !dialog.open && state.mode !== 'walk',
-    apply(plan, asEdit = false) {
+    available: () =>
+      !drag &&
+      !mover.active() &&
+      !deskPreview &&
+      !$('#edit[data-touched]') &&
+      !dialog.open &&
+      state.mode !== 'walk',
+    apply(plan, asEdit = false, { merged, replaced } = {}) {
       const before = snapshot()
+      const selectedId = state.selected
+      const scroll = side.querySelector('.detail')?.scrollTop
       restore(JSON.stringify(plan))
       if (asEdit) remember(before)
-      else {
+      else if (replaced) {
         undo = []
         redo = []
+      } else {
+        const from = familyPlan(before),
+          to = familyPlan(snapshot())
+        undo = rebaseStack(undo, from, to)
+        redo = rebaseStack(redo, from, to)
+        if (state.items.some((i) => i.id === selectedId && (all() || i.room === state.room)))
+          state.selected = selectedId
       }
       if (state.tab === 'storage' && !state.items.some((i) => i.parked)) state.tab = 'mine'
       view.updateScene()
       ui()
-      if (!asEdit && family) toast('Family layout updated')
+      if (state.selected && scroll && side.querySelector('.detail'))
+        side.querySelector('.detail').scrollTop = scroll
+      if (!asEdit && family) toast(merged ? 'Family edits combined' : 'Family layout updated')
     },
   })
   family.start().finally(initialWalk)

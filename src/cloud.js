@@ -1,4 +1,5 @@
 import { deskChoices } from './plan.js'
+import { identify, mergePlans, sameLayout, validId } from './coedit.js'
 // The published GitHub homepage joins the shared plan without a stored invitation.
 // Local workspaces, downloaded files and presentation previews stay independent.
 const site = 'https://skyline-kuchai-family.honedcockatoo32.chatgpt.site'
@@ -81,9 +82,11 @@ export function familyAPI({ key, endpoint }, send = fetch) {
 export function familyPlan(snapshot) {
   const plan = JSON.parse(snapshot)
   plan.items = plan.items.map(({ id, form, url, drawerOpen, ...item }) => {
-    const product = deskChoices[item.key]
+    if (validId(id)) item.uid = id
+    const model = item.key === 'desk' ? item.model : item.key
+    const product = Object.hasOwn(deskChoices, model) && deskChoices[model]
     if (product) {
-      item.model = item.key
+      item.model = model
       item.key = 'desk'
       if (url === product.url) return { ...item, url }
     }
@@ -105,86 +108,147 @@ export function familyPlan(snapshot) {
   return plan
 }
 
-// Full-plan compare-and-swap. Keep a draft on disk before starting a request.
-// A draft based on an older revision always requires an explicit decision.
+// Apply incoming changes to each undo/redo target too. Stop at an unsafe
+// step so undoing a local move can never roll back another person's work.
+export function rebaseStack(stack, before, after) {
+  const result = []
+  for (let n = stack.length - 1; n >= 0; n--) {
+    const { plan } = mergePlans(before, familyPlan(stack[n]), after)
+    if (!plan) break
+    result.push(JSON.stringify(plan))
+  }
+  return result.reverse()
+}
+
+// One transaction per revision. Rebase compatible drafts against the exact
+// snapshot last acknowledged by the server and retry with its new revision.
 export function familySync({ request, cache, initial, apply, available, status, delay = 450 }) {
   let { base = 0, mutation = null, plan = null, parent = null, updated = 0 } = initial || {}
+  plan = identify(plan, base)
+  let ancestor = mutation ? initial?.ancestor : plan
+  let dispute = null
   let busy = false,
     timer,
     remote = null,
     phase = 'connecting'
   function report(next) {
     phase = next
-    status({ phase, base, updated, pending: !!mutation, remote: remote?.revision })
+    status({ phase, base, updated, pending: !!mutation, remote: remote?.revision, issue: dispute?.issue })
   }
   function write() {
-    cache({ base, mutation, plan, parent, updated })
+    cache({ base, mutation, plan, parent, updated, ...(mutation ? { ancestor } : {}) })
   }
   function later() {
     clearTimeout(timer)
     timer = setTimeout(sync, delay)
   }
-  function edit(next) {
-    plan = next
+  function edit(next, { replace = false } = {}) {
+    const epoch = replace ? crypto.randomUUID() : plan?.epoch
+    plan = epoch && Array.isArray(next?.items) ? { ...next, epoch } : next
+    dispute = null
     mutation = crypto.randomUUID()
     write()
-    report(remote ? 'conflict' : 'saving')
-    if (!remote) later()
+    report('saving')
+    later()
   }
-  function receive(row, accepted = false) {
-    if (!row.plan || !Number.isSafeInteger(row.revision) || row.revision <= base) return
-    if (mutation || (!accepted && !available())) {
-      remote = row
-      report(mutation ? 'conflict' : 'waiting')
-      return
-    }
-    apply(row.plan)
-    plan = row.plan
+  function advance(row) {
     base = row.revision
     updated = row.updated
-    remote = null
+    parent = remote = dispute = null
+  }
+  function adopt(row, next, merged = false) {
+    if (!sameLayout(plan, next)) apply(next, false, { merged, replaced: plan?.epoch !== next?.epoch })
+    advance(row)
+    ancestor = row.plan
+    plan = next
+    mutation = sameLayout(plan, ancestor) ? null : crypto.randomUUID()
     write()
-    report('saved')
+    report(mutation ? 'saving' : 'saved')
+  }
+  function receive(row, accepted = false) {
+    if (!row?.plan || !Number.isSafeInteger(row.revision) || row.revision <= base)
+      throw Error('Invalid revision')
+    remote = { ...row, plan: identify(row.plan, row.revision) }
+    const result = mutation ? mergePlans(ancestor, plan, remote.plan) : { plan: remote.plan }
+    if (!result.plan) {
+      dispute = result
+      report('conflict')
+      return false
+    }
+    if (!accepted && !available()) {
+      report('waiting')
+      return false
+    }
+    adopt(remote, result.plan, !!mutation)
+    return true
   }
   async function sync() {
     if (busy) return
     clearTimeout(timer)
-    if (remote) {
-      if (mutation) return report('conflict')
-      if (!available()) return report('waiting')
-      receive(remote)
-    }
+    if (dispute) return
     busy = true
-    const sent = mutation
+    let sent = null
     try {
-      if (sent) {
-        report('saving')
-        const row = await request({ action: 'save', base, mutation: sent, plan })
-        // A response can be lost after a committed write. On the next
-        // attempt the server identifies the exact same edit by mutation.
-        if (row.conflict && (!parent || row.mutation !== parent)) {
-          if (!row.plan) throw Error('Missing revision')
-          remote = row
-          report('conflict')
+      if (remote) {
+        if (!receive(remote) || !mutation) return
+      } else if (!mutation) {
+        const row = await request({ action: 'read', base })
+        if (row.unchanged) {
+          report(mutation ? 'saving' : 'saved')
+          if (mutation) later()
           return
         }
+        if (!receive(row) || !mutation) return
+      }
+      // Bound immediate retries if several people are moving pieces at once.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        sent = mutation
+        const uploaded = plan
+        const recovering = !!parent
+        // Keep the request ID even if this tab is closed mid-upload.
+        if (!parent) {
+          parent = sent
+          write()
+        }
+        report('saving')
+        const row = await request({ action: 'save', base, mutation: sent, plan: uploaded })
+        if (row.conflict) {
+          if (recovering && row.revision > base + 1) {
+            // A lost receipt can be followed by another person's edit or
+            // removal. Recover the actual base before replaying our draft.
+            let receipt
+            try {
+              receipt = await request({ action: 'version', base: base + 1 })
+            } catch (error) {
+              if (error.status !== 404) throw error
+              ancestor = null
+            }
+            if (receipt?.mutation === parent && receipt.revision === base + 1) {
+              ancestor = identify(receipt.plan, receipt.revision)
+              advance(receipt)
+              write()
+            }
+          }
+          if (parent && row.mutation === parent && row.revision === base + 1) {
+            ancestor = identify(row.plan, row.revision)
+            advance(row)
+            write()
+          } else if (!receive(row) || !mutation) return
+          continue
+        }
         if (!Number.isSafeInteger(row.revision) || row.revision !== base + 1) throw Error('Invalid revision')
-        base = row.revision
-        updated = row.updated
-        parent = null
-        if (sent === mutation && !row.conflict) mutation = null
+        advance(row)
+        ancestor = uploaded
+        if (sent === mutation) mutation = null
         write()
         report(mutation ? 'saving' : 'saved')
         if (mutation) later()
-      } else {
-        const row = await request({ action: 'read', base })
-        if (row.unchanged) report(mutation ? 'saving' : 'saved')
-        else receive(row)
-        if (mutation && !remote) later()
+        return
       }
+      later()
     } catch (error) {
-      if (sent && mutation !== sent) {
-        parent = sent
+      if (sent && !remote) {
+        parent ??= sent
         write()
       }
       report(error.status === 403 ? 'invalid' : [400, 413].includes(error.status) ? 'rejected' : 'offline')
@@ -193,23 +257,18 @@ export function familySync({ request, cache, initial, apply, available, status, 
     }
   }
   function resolve(keepMine) {
-    if (!remote || busy) return
-    const row = remote
-    if (!keepMine) {
-      mutation = parent = null
-      receive(row, true)
-      return
-    }
-    base = row.revision
-    updated = row.updated
-    remote = parent = null
-    edit(plan)
-    return sync()
+    if (!remote || !dispute || busy) return
+    const chosen = keepMine ? (dispute.ours ?? plan) : (dispute.theirs ?? remote.plan)
+    adopt(remote, chosen, true)
+    if (mutation) return sync()
   }
   return {
     sync,
     acceptWaiting() {
-      if (remote && !mutation) receive(remote, true)
+      if (remote && !dispute && !busy && receive(remote, true) && mutation) later()
+    },
+    get conflict() {
+      return dispute
     },
     edit,
     resolve,
@@ -223,6 +282,6 @@ export function familySync({ request, cache, initial, apply, available, status, 
       return base
     },
     versions: async () => (await request({ action: 'history' })).versions,
-    version: async (base) => (await request({ action: 'version', base })).plan,
+    version: async (base) => identify((await request({ action: 'version', base })).plan, base),
   }
 }
