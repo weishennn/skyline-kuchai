@@ -306,7 +306,18 @@ export function shade(p, x, y, z, w, d, alpha = 0.55) {
 const ink = '#222226',
   steel = '#9ba1a0',
   white = '#faf8f1'
-function wardrobe(p, c, slim) {
+function wardrobe(p, c, slim, item) {
+  if (item.detail?.startsWith('Hinged')) {
+    const panel = mat(c, 'wood')
+    block(p, '#93877a', 0, 5, 0, 188, 10, 58)
+    block(p, panel, 0, 123, -2.5, 200, 226, 61, 0.7)
+    const seam = item.w === 75 ? -100 / 3 : 0
+    for (const side of [-1, 1]) {
+      block(p, panel, (seam + side * 100) / 2, 123, 29.5, 99 - side * seam, 225, 3.6, 0.55)
+      block(p, '#705747', seam + side * 8, 112, 32, 2.5, 18, 2, 0.7)
+    }
+    return
+  }
   if (slim) {
     // Two overlapping sliding panels keep the narrow bedside aisle clear.
     const timber = mat(c, 'wood')
@@ -720,7 +731,7 @@ export function furniture(parent, i, decor = true) {
   const custom = studioFurniture(g, i, decor)
   if (custom) p.removeFromParent()
   else if (f === 'bed') dressedBed(p, i, decor)
-  else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120)
+  else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120, i)
   else if (f === 'desk') workstation(p, c, decor, i)
   else if (f === 'sofa') couch(p, c, decor)
   else if (f === 'table') dinner(p, c, decor)

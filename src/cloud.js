@@ -95,7 +95,9 @@ export function familyPlan(snapshot) {
         const u = new URL(url)
         if (
           u.protocol === 'https:' &&
-          /(^|\.)(ikea\.com|ttracing\.my|shopee\.com\.my|secretlab\.co|secretlab\.co\.my)$/.test(u.hostname)
+          /(^|\.)(ikea\.com|ttracing\.my|shopee\.com\.my|secretlab\.co|secretlab\.co\.my|joyd\.my|ychhome\.com\.my)$/.test(
+            u.hostname,
+          )
         ) {
           const variant = u.searchParams.get('variant')
           const link = u.origin + u.pathname + (variant && /^\d+$/.test(variant) ? '?variant=' + variant : '')

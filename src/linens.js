@@ -1,7 +1,7 @@
 // Soft goods use the same 195 × 210 × 100 cm reference envelope as the bed
 // editor. The parent scales the frame, sheet, folds and pillows as one piece.
 import * as T from 'three'
-import { block, mat, mesh } from './models.js'
+import { block, cyl, group, mat, mesh } from './models.js'
 
 const { sin, cos, abs, max, min, sqrt, exp, PI } = Math
 const cache = new Map()
@@ -156,7 +156,7 @@ function gathered(x, z) {
   return height
 }
 
-function drape(u, v, turn) {
+function drape(u, v, turn, divan) {
   // The turn-back shares the deformed blanket below it. Widen and lift
   // its side rolls a little while leaving the edges inside the side rails.
   const x = 234 * (u - 0.5),
@@ -173,10 +173,16 @@ function drape(u, v, turn) {
   const sx = sin(z * 0.2 + side * 0.04) + 0.6 * sin(z * 0.49 + x * 0.22) + 0.23 * sin(z * 0.77)
   const sz = 0.63 * sin(x * 0.17 + foot * 0.1) + 0.38 * sin(x * 0.41 - z * 0.09)
   const corners = sideRoll * footRoll
-  const px =
+  let px =
     Math.sign(x) *
     (min(a, 83) + 11.4 * sin(edge(side)) + sideRoll * (0.79 * sx + (turn ? 1.15 : 0) - 1.7 * corners))
-  const pz = min(z, 93) + 10.6 * sin(edge(foot)) + footRoll * (0.86 * sz - 2.3 * corners)
+  let pz = min(z, 93) + 10.6 * sin(edge(foot)) + footRoll * (0.86 * sz - 2.3 * corners)
+  if (divan) {
+    // There are no projecting rails. Wrap the wider mattress all the way
+    // down the edges, keeping the side hems inside the measured footprint.
+    px += (Math.sign(x) * (97.15 + 0.14 * sx) - px) * sideRoll
+    pz += (104.5 + 0.35 * sz - pz) * footRoll
+  }
   const wrinkled = gathered(x, z)
   const ripples =
     0.77 * sin(x * 0.13 + z * 0.06) +
@@ -204,6 +210,8 @@ function drape(u, v, turn) {
   // The blanket comes to rest on the cap of the storage frame.
   const limit = 40.15 + (turn ? 4.6 : 0)
   y = limit + 0.5 * (y - limit + Math.hypot(y - limit, 2.4))
+  // Press the exposed top seam down to the sheet behind the pillows.
+  if (divan) y -= max(0, y - (turn ? 63.5 : 59.5)) * bell(v * 24)
   return [px, y, pz, ao, x, z]
 }
 
@@ -244,10 +252,9 @@ const sets = {
   third: ['#575451', '#706c65', '#4a4743', '#9a8f82'],
 }
 
-export function dressedBed(p, i, decor = true) {
+function storageFrame(p, i) {
   const wood = mat(i.color, 'wood'),
     edge = '#191615'
-  const [duvet, cuff, rear, front] = sets[i.room] || sets.third
   block(p, edge, 0, 2, 0, 183, 4, 194)
   block(p, wood, 0, 50, -102, 195, 100, 6, 0.5)
   block(p, edge, 0, 18, 1.5, 184, 30, 201)
@@ -258,9 +265,37 @@ export function dressedBed(p, i, decor = true) {
   block(p, edge, 0, 34, 1.7, 194, 1.6, 205)
   block(p, wood, 0, 36, 1.5, 195, 2.5, 207, 0.48)
   block(p, mat('#ebe6db', 'fabric'), 0, 46, 1, 180, 22, 200, 5.5)
+}
+
+function raisedDivan(p, i) {
+  // Scale the bedding separately so every variant keeps the 25 cm base.
+  const thickness = Number(i.detail.match(/([0-9.]+) cm mattress/)?.[1])
+  const foam = [13, 20, 24.13].includes(thickness) ? thickness : 20
+  const height = 50 + foam
+  const frame = group(p)
+  frame.scale.set(195 / 152, 100 / height, 210 / 190)
+  const fabric = mat(i.color, 'fabric')
+  for (const sign of [-1, 1]) {
+    for (const x of [7, 69]) {
+      for (const z of [-88, 88]) cyl(frame, '#27221f', sign * x, 5, z, 3.2, 10, 2.6)
+    }
+    block(frame, fabric, sign * 38, 17.5, 0, 76, 15, 190, 1.5)
+  }
+  // Allow half a centimetre for the fitted bedding around the foam.
+  block(frame, mat('#ebe6db', 'fabric'), 0, 25 + foam / 2, -0.5, 151, foam, 189, 4)
+  const bedding = group(p, 0, ((25 + foam - 0.1 - 57 * 0.7) * 100) / height, 0)
+  bedding.scale.y = 70 / height
+  return bedding
+}
+
+export function dressedBed(p, i, decor = true) {
+  const divan = i.key === 'queen' && i.detail?.startsWith('Raised divan')
+  if (divan) p = raisedDivan(p, i)
+  else storageFrame(p, i)
+  const [duvet, cuff, rear, front] = sets[i.room] || sets.third
   for (const turn of [false, true]) {
-    const shape = once(turn ? 'turn' : 'duvet', () =>
-      patch(128, turn ? 26 : 104, (x, z) => drape(x, z, turn), false, turn ? 4.2 : 2.8),
+    const shape = once((divan ? 'divan-' : '') + (turn ? 'turn' : 'duvet'), () =>
+      patch(128, turn ? 26 : 104, (x, z) => drape(x, z, turn, divan), false, turn ? 4.2 : 2.8),
     )
     mesh(p, shape, cotton(turn ? cuff : duvet), 0, 0, 0)
   }

@@ -16,6 +16,10 @@ Active screens check every three seconds and when the page returns to the foregr
 
 ## Master bedroom and whole-home finishes
 
+[Compare four Bedroom 2 layouts and Malaysian prices](https://weishennn.github.io/skyline-kuchai/?room=second&ideas=work) or [try the recommended study in 3D](https://weishennn.github.io/skyline-kuchai/?room=second&preview=second-work). Each preview saves to its own browser workspace. The comparison uses the initial coordinates. Applying an option from the family planner asks for confirmation and changes only the four matching pieces in Bedroom 2. Other rooms, gifts and stored pieces stay intact. The diagrams use centimetres from the top left inside corner. Tests also check a room 2 cm shorter. Check the external frame dimensions, curtains, window handles, sockets and wardrobe access on site before ordering.
+
+The raised divan has 10 cm legs, a 15 cm base and an illustrative 20 cm mattress. Its 70 cm model height includes pillows. For the desk along the right wall, the drawer passes above the foot of the bed with the desk set at 78 cm and the chair rolled back 10 cm in the simulation. Product prices are indications, and the desk budget uses the owner's estimate.
+
 [Edit the master](https://weishennn.github.io/skyline-kuchai/?room=master) or [see the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all). The editor opens straight overhead with equal scale on both axes. Use **Angle** to orbit or **Walk** to view the room from the doorway. The eye button hides the walking controls and the camera saves a PNG. Wall cases and pegboards cut away in overhead views so you can select the pieces below them. Use the furniture list to select the wall pieces.
 
 | Walk preview | Master bedroom | Clearance in the starting layout |

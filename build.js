@@ -17,7 +17,7 @@ const fonts = ['inter', 'manrope']
   .join('')
 const css =
   fonts +
-  ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions']
+  ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle']
     .map((name) => read('src/' + name + '.css', 'utf8'))
     .join('\n')
 const page = read('src/page.html', 'utf8')

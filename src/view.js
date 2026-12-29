@@ -776,6 +776,18 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         return draw(32, 32, under ? '<g opacity=".8" stroke-dasharray="4 2">' + seat + '</g>' : seat)
       }
       case 'wardrobe':
+        if (i.detail?.startsWith('Hinged')) {
+          const seam = i.w === 75 ? -40 / 3 : 0
+          return draw(
+            80,
+            40,
+            wood(80, 40) +
+              rect(0, 17, 79, 5, '#ded6c8', 0.5, line) +
+              rect(seam, 17, 0.5, 5, ink) +
+              rect(seam - 3, 19, 2, 2, '#765843', 1) +
+              rect(seam + 3, 19, 2, 2, '#765843', 1),
+          )
+        }
         return i.w <= 120
           ? draw(
               80,

@@ -108,6 +108,8 @@ import { familyPlan, rebaseStack } from './cloud.js'
 import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
 import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
 import { dimensionOverlay } from './dimensions.js'
+import { studies, studyItems, fitStudy } from './middle.js'
+import { studyPanel } from './middle-panel.js'
 import { measurementList, bindMeasurementSearch } from './measurements.js'
 const iconset = {
   Box,
@@ -266,6 +268,9 @@ try {
   state.dimensions = localStorage.getItem(dimensionKey) !== 'off'
 } catch {}
 const params = new URLSearchParams(location.search)
+const studyPreview = Object.keys(studies).find((id) => params.get('preview') === 'second-' + id)
+let studySelection =
+  studyPreview || (Object.hasOwn(studies, params.get('ideas')) ? params.get('ideas') : 'work')
 // The furnished apartment has its own autosave. A pre-existing design can
 // still be opened and edited without either workspace replacing the other.
 const offline = !!document.body.dataset.startRoom
@@ -277,17 +282,19 @@ const previous = !connection && params.get('project') === 'previous'
 const former = !connection && params.get('project') === 'furnished'
 const oldStudio = !connection && params.get('project') === 'studio'
 const studioKey = offline ? 'skyline-kuchai-studio-offline-v1' : 'skyline-kuchai-studio-v1'
-const storeKey = connection
-  ? 'skyline-family-' + (connection.key || 'home-v1')
-  : previous
-    ? olderKey
-    : former
-      ? furnishedKey
-      : oldStudio
-        ? studioKey
-        : offline
-          ? 'skyline-malm165-offline'
-          : 'skyline-malm165'
+const storeKey = studyPreview
+  ? 'skyline-second-preview-v1-' + studyPreview
+  : connection
+    ? 'skyline-family-' + (connection.key || 'home-v1')
+    : previous
+      ? olderKey
+      : former
+        ? furnishedKey
+        : oldStudio
+          ? studioKey
+          : offline
+            ? 'skyline-malm165-offline'
+            : 'skyline-malm165'
 let hasEarlier = false,
   hasStudio = false,
   hasFurnished = false
@@ -353,6 +360,8 @@ function restore(data) {
   state.layout = layout
   state.selected = null
 }
+if (studyPreview)
+  state.items = state.items.filter((i) => i.room !== 'second').concat(studyItems(studyPreview))
 try {
   hasStudio = !!localStorage.getItem(studioKey)
   hasEarlier = !!localStorage.getItem(olderKey)
@@ -457,7 +466,12 @@ function persist(replace = false) {
 }
 function localStatus() {
   const button = $('header [data-a="save"]')
-  button.querySelector('span').textContent = local ? 'Saved locally' : 'Unsaved'
+  button.querySelector('span').textContent = local
+    ? studyPreview
+      ? '试摆 · 仅本机'
+      : 'Saved locally'
+    : 'Unsaved'
+  if (studyPreview) $('#phoneSync').textContent = local ? '试摆 · 仅本机' : 'Unsaved'
   button.dataset.phase = local ? 'local' : 'offline'
   button.title = local ? 'Saved on this device · Layout options' : 'This browser could not save your changes'
 }
@@ -723,7 +737,8 @@ function roomNotes(room) {
 function ui() {
   uiMode()
   $('#roomName').textContent = roomName(state.room)
-  $('#layoutName').textContent = layouts[state.layout] + (state.dirty ? ' •' : '')
+  $('#layoutName').textContent =
+    (studyPreview ? '试摆 · ' + studies[studyPreview].tab : layouts[state.layout]) + (state.dirty ? ' •' : '')
   $('[data-a="undo"]').disabled = !undo.length
   $('[data-a="redo"]').disabled = !redo.length
   const i = selected()
@@ -865,6 +880,15 @@ function ui() {
             '</button>'
           : '') +
         '</div>') +
+    (state.room === 'second' && mine && !offline
+      ? '<button class="study-entry" data-a="ideas:' +
+        studySelection +
+        '">' +
+        icon('ClipboardList') +
+        '<span>中房方案 · 家具清单</span>' +
+        icon('ChevronRight') +
+        '</button>'
+      : '') +
     (studioView && mine
       ? '<div class="studio-options">' +
         [
@@ -1563,6 +1587,39 @@ function action(value, el) {
   closePop()
   if (family?.action(a, id)) return
   switch (a) {
+    case 'ideas':
+      if (!Object.hasOwn(studies, id)) return
+      studySelection = id
+      showDialog(
+        '中房方案 · 260 × 320 cm',
+        studyPanel(id, studyPreview, !!family && !!fitStudy(state.items, id)),
+      )
+      return
+    case 'confirmStudy':
+      if (!family || !Object.hasOwn(studies, id)) return
+      showDialog(
+        '采用「' + studies[id].tab + '」方案？',
+        '<p>这会更新家庭共享中房的床、衣柜、桌子与椅子，包括尺寸、颜色和摆位。其他房间、储藏和其他物件保持原样。可用 Undo 撤销。</p>' +
+          primary('applyStudy:' + id, 'Check', '确认更新家庭中房') +
+          primary('ideas:' + id, 'ArrowLeft', '返回比较', true),
+      )
+      return
+    case 'applyStudy': {
+      if (!family || !Object.hasOwn(studies, id)) return
+      const updated = fitStudy(state.items, id)
+      if (!updated) {
+        toast('布局已变动，请重新检查中房')
+        dialog.close()
+        return
+      }
+      dialog.close()
+      commit(() => {
+        state.items = updated
+        state.selected = null
+      })
+      toast('中房已更新 · Undo 可撤销')
+      return
+    }
     case 'compareDesk': {
       const original = state.items.find((j) => j.id === id && deskChoices[j.key] && !j.hidden)
       if (!original) break
@@ -1886,6 +1943,7 @@ function action(value, el) {
       destination.searchParams.delete('room')
       destination.searchParams.delete('walk')
       destination.searchParams.delete('preview')
+      destination.searchParams.delete('ideas')
       destination.hash = ''
       destination.searchParams.set('project', id)
       location.assign(destination.href)
@@ -2280,6 +2338,10 @@ view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  if (state.room === 'second' && !studyPreview && Object.hasOwn(studies, params.get('ideas'))) {
+    action('ideas:' + studySelection)
+    return
+  }
   const walkRoom = params.get('walk')
   if (!view.has3d) toast('WebGL unavailable · Floor plan active')
   else if (walkRoom === 'all' || roomIds.includes(walkRoom)) {
