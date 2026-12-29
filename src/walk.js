@@ -1,4 +1,4 @@
-import { box, roomIds, rects, walls } from './plan.js'
+import { box, furnished, roomIds, rects, walls } from './plan.js'
 
 // Coordinates are in cm. A standing walker is approximated by a vertical cylinder.
 // A room is a starting point only, never an invisible boundary across an open door.
@@ -111,7 +111,19 @@ let baseGrid
 
 export function walkStart(room = 'all', items = [], layout = '') {
   if (!Object.hasOwn(viewpoints, room)) return null
-  const [targetX, targetZ] = room==='master'&&layout==='aisle' ? [80,445] : viewpoints[room]
+  const staged = {
+    master: [80, 445],
+    second: [395, 350],
+    third: [548, 530],
+    living: [750, 428],
+    dining: [829, 770],
+  }
+  const [targetX, targetZ] =
+    furnished(layout) && staged[room]
+      ? staged[room]
+      : room === 'master' && layout === 'aisle'
+        ? [80, 445]
+        : viewpoints[room]
   const pieces = furniture(items)
   if (!baseGrid) {
     baseGrid = new Uint8Array(cols * rows)

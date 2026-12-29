@@ -1522,3 +1522,252 @@ a.menu:hover {
     font-size: 11px;
   }
 }
+
+/* Set furniture aside without changing its measurements. */
+.tabs button {
+  gap: 5px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.tabs b {
+  font: 600 10px Inter;
+  background: #e4e3de;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.tabs .active b {
+  color: #985234;
+  background: var(--tint);
+}
+.line-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 0 6px;
+}
+.line-actions button,
+.full-home,
+.restore-piece {
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+  background: #f4f3ef;
+  color: #5e6058;
+}
+.line-actions button:first-child {
+  padding-inline: 2px;
+  background: transparent;
+  cursor: help;
+  font-variant-numeric: tabular-nums;
+}
+.line-actions svg.lucide,
+.full-home svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+.line-actions button:hover,
+.restore-piece:hover,
+.full-home:hover {
+  background: #ede8df;
+}
+.full-home {
+  width: 100%;
+  margin: 12px 0 4px;
+}
+.row {
+  gap: 2px;
+}
+.row > .icon {
+  width: 28px;
+}
+.row > .icon:hover {
+  color: var(--accent);
+  background: var(--tint);
+}
+.store-copy,
+.unplaced {
+  line-height: 1.55;
+  color: #646860;
+  padding: 13px 14px;
+  border-radius: 12px;
+  font-size: 12px;
+  margin: 12px 0 6px;
+  background: #f7f6f1;
+  white-space: normal;
+}
+.unplaced b {
+  font-weight: 670;
+  font-size: 13px;
+  color: #484e43;
+}
+.unplaced .text-link {
+  display: block;
+  color: #9b4b2b;
+  margin: 6px 0 0;
+}
+.store-copy {
+  margin-top: 5px;
+}
+.restore-piece {
+  padding: 8px 14px;
+  background: var(--tint);
+  color: #904525;
+}
+#footprint {
+  pointer-events: none;
+}
+#placeBar {
+  position: absolute;
+  bottom: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  max-width: calc(100% - 20px);
+  gap: 8px;
+  pointer-events: none;
+  z-index: 3;
+}
+#placeStatus {
+  background: #295849f0;
+  color: white;
+  max-width: 100%;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: center;
+  padding: 7px 14px;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+#placeBar.bad #placeStatus {
+  background: #a43422f2;
+}
+.place-actions {
+  display: flex;
+  background: white;
+  padding: 5px;
+  gap: 3px;
+  pointer-events: auto;
+  box-shadow: 0 5px 25px #362f2530;
+}
+.place-actions button {
+  height: 39px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#storeDrop.on {
+  background: var(--tint);
+  color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+#placeDone {
+  background: #276555;
+  color: white;
+  min-width: 74px;
+}
+.placing #marks,
+.placing #hint,
+.placing .tools,
+.placing .zoom,
+.placing #guide,
+.placing .top-left,
+.placing .top-right {
+  display: none;
+}
+.placing #stage {
+  cursor: crosshair !important;
+}
+.placing #stage:active {
+  cursor: grabbing !important;
+}
+#new .secondary {
+  width: 100%;
+  margin-top: 9px;
+}
+@media (max-width: 1100px) {
+  .row .item {
+    gap: 8px;
+  }
+  .tabs button {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 760px) {
+  .tabs {
+    width: 100%;
+  }
+  .tabs button {
+    height: 30px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .aside-head .between {
+    display: none;
+  }
+  .line-actions {
+    padding-block: 4px;
+  }
+  .line-actions button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .place-actions button {
+    padding-inline: 9px;
+    font-size: 12px;
+    gap: 5px;
+    height: 35px;
+  }
+  #placeBar {
+    bottom: 9px;
+    gap: 5px;
+  }
+  #placeStatus {
+    font-size: 11.5px;
+    padding: 5px 8px;
+  }
+  #placeDone {
+    min-width: 58px;
+  }
+  .detail .flex {
+    gap: 6px;
+  }
+  .row > .icon {
+    width: 34px;
+  }
+}
+.gap-card {
+  padding: 12px;
+  background: #f2f5ef;
+  color: #365348;
+  font-size: 12px;
+  border-radius: 11px;
+  margin-top: 14px;
+}
+.gap-card div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-block: 10px;
+}
+.gap-card span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: #60756c;
+}
+.gap-card strong {
+  color: #274639;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gap-card small {
+  display: block;
+  font-size: 10.5px;
+}

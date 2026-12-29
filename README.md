@@ -4,7 +4,23 @@
 
 A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The site runs from a single self-contained `index.html`. Open that file for an offline copy. Layouts autosave in the current browser on the current site. Download a JSON layout before resetting the browser or moving to another device.
 
-## Layouts
+## Furnished home
+
+[See the whole apartment](https://weishennn.github.io/skyline-kuchai/?room=all) or [walk from the entrance](https://weishennn.github.io/skyline-kuchai/?walk=foyer&preview=home). The walk preview keeps existing edits intact. If you already have a saved design, download a copy and choose **Furnished home** in the layout menu to edit the new arrangement.
+
+| Room | Starting furniture | Space to check |
+| --- | --- | --- |
+| [Master bedroom](https://weishennn.github.io/skyline-kuchai/?room=master) | MALM, one 160 × 80 cm UTMANING desk, TITAN Regular and two LANESUND cabinets | The aisle is 62 cm with cabinet doors closed. PAX stays full size in Storage. |
+| [Bedroom 2](https://weishennn.github.io/skyline-kuchai/?room=second) | 156 × 205 cm queen frame, 160 × 80 cm UTMANING desk, TITAN Small and 60 × 40 cm sliding cupboard | 60 cm side aisle, 31 cm foot gap and 28 cm of chair travel before reaching the cupboard |
+| [Bedroom 3](https://weishennn.github.io/skyline-kuchai/?room=third) | 156 × 205 cm queen frame, 80 × 40 cm sliding cupboard, 80 × 40 cm table and 32 cm stool | 60 cm side aisle, 49 cm at the foot. Tuck the stool under the table to pass. A 256 cm finished width reduces the aisle to 56 cm. |
+| [Living room](https://weishennn.github.io/skyline-kuchai/?room=living) | 215 × 90 cm sofa, 180 × 38 cm cabinet and 55-inch TV | 168 cm between sofa and cabinet in the model |
+| [Dining area](https://weishennn.github.io/skyline-kuchai/?room=dining) | 160 × 85 cm table with four chairs | 77.5 cm on the right with chairs in their starting positions, or 66.5 cm at 293 cm room width |
+
+Both queen frames assume a 150 × 200 cm mattress. The slim cupboards suit folded clothes. These are editable planning sizes. Use the seller’s outside measurements for a specific model. Decorative objects, rugs, wall art and desk accessories can be switched off together in **View settings**.
+
+## Other layouts
+
+- **Door-side desk** keeps the same furniture and moves the middle bedroom desk near the entrance, with the queen bed by the window. This gives 77 cm between the bed and the desk, with 17 cm of chair travel.
 
 - **Single desk** keeps one 160 × 80 cm UTMANING desk by the window, the Regular chair, MALM bed and PAX wardrobe. Two desks need 320 cm on the estimated 310 cm wall. The 34 cm gap between PAX and the bed blocks the simulated walker.
 - **Clear aisle** keeps the bed, one workstation and both LANESUND cabinets in the master. PAX and the second workstation go in Bedroom 2. With the cabinets closed there is a 62 cm aisle to the chair. Bedroom 3 stays empty.
@@ -22,7 +38,14 @@ The model uses a 160 cm eye height and a 44 cm wide walker. Walls, windows and v
 
 ## Controls
 
-Click the room name to switch rooms, and use the neighbouring layout button to compare setups. Drag the background to orbit, right-drag to pan and scroll or pinch to zoom. Click an item to edit dimensions, elevation, colour, position or room. Drag the piece to move it. Drag within the fixed room boundary. To transfer a piece, change **Room** in the item details and apply. An edit that crosses a wall, blocks a door swing or collides with another piece is rejected. Conflicting pieces from older edited layouts are retained as hidden, unplaced items.
+Use the room menu for a close-up or **Whole apartment** to move pieces between rooms. The adjacent menu switches layouts. Drag open space to orbit, right-drag to pan and scroll or pinch to zoom.
+
+1. Select furniture in the scene or the item list. The list reaches pieces obscured by other items. Edit dimensions, position, colour, elevation and room in the details panel. In **Floor plan**, gap labels measure to the next footprint or room edge. They exclude door swing and working space.
+2. Drag across any furniture to a clear landing. A red outline means the final position is blocked. Tap another spot, rotate or choose **Store**. The walls stay fixed. Only clear placements can be saved.
+3. Drag well outside the room or use **Store** to set an item aside. **Clear room** stores all personal pieces in that room and keeps developer gifts in place. Undo restores the previous arrangement.
+4. Open the destination room, choose **Storage**, then **Place**. Adjust the suggested position and confirm with **Place**. Stored items retain their dimensions. Older layouts with conflicts also keep those pieces in Storage.
+
+A TV centred on top of the console moves with it. You can move the screen separately. When storing both, put the console back first so the TV can find it again.
 
 | Shortcut | Action |
 | --- | --- |
@@ -30,9 +53,11 @@ Click the room name to switch rooms, and use the neighbouring layout button to c
 | Arrow keys | Nudge the selected item 1 cm |
 | Shift + arrow | Nudge 10 cm |
 | R | Rotate 90° |
+| S | Store a selected piece in the editor |
+| Enter | Confirm a valid placement |
 | Ctrl or ⌘ + Z | Undo |
 | Ctrl or ⌘ + Shift + Z | Redo |
-| Escape | Clear measurement and selection |
+| Escape | Cancel placement or clear measurement and selection |
 
 Add furniture accepts a product URL and dimensions from a listing. Paste the chosen variant’s size in width × depth × height order. The parser recognises mm, cm and m, including sizes embedded in a product slug. Confirm the order and outer dimensions. The planner stores links locally and makes no requests to the shop.
 
@@ -48,9 +73,9 @@ The [developer walkthrough](https://my.matterport.com/show/?m=Lh7N631SwyH) was m
 | Master, curtain to wall return | 3.06 m | 3.20 m |
 | Master, full length through entry | 4.29 m | 4.45 m |
 | Master entry width | 1.99 m | 2.00 m |
-| Middle bedroom width | 2.60 m | 2.60 m |
-| Small bedroom width | 2.56 m | 2.60 m |
-| Living area width | 2.93 m | 3.04 m |
+| Middle bedroom | 2.60 × 3.18 m | 2.60 × 3.20 m |
+| Small bedroom | 2.56–2.57 × 2.60 m | 2.60 × 2.56 m |
+| Living and dining width | 2.93–2.96 m | 3.04 m |
 | Common bathroom depth | 2.54 m | 2.56 m |
 
 The gift groups represent red stickers visible on base cabinets, hob, cooker hood, mixer tap, basins, toilets, instant shower heaters and small sanitary fittings. The sink position follows the drawing. Smaller accessories are grouped with each bathroom by analogy. Verify the final package against the developer’s inventory. No tour imagery or scan files are included.

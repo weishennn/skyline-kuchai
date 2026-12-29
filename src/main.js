@@ -59,6 +59,7 @@ import {
   Map as MapIcon,
   LocateFixed,
   CircleHelp,
+  Archive,
 } from 'lucide'
 import {
   rooms,
@@ -75,10 +76,21 @@ import {
   box,
   problems,
   parseSizes,
-  fitInside,
+  furnished,
   masterFit,
 } from './plan.js'
-import { findPlace, violation, safeItems, masterGap, noRoom } from './placement.js'
+import { createMover } from './redesign.js'
+import {
+  relocate,
+  supportedScreen,
+  clearances,
+  stash,
+  findPlace,
+  violation,
+  safeItems,
+  masterGap,
+  noRoom,
+} from './placement.js'
 import { createTour } from './tour.js'
 import { createView } from './view.js'
 const iconset = {
@@ -141,6 +153,7 @@ const iconset = {
   Map: MapIcon,
   LocateFixed,
   CircleHelp,
+  Archive,
 }
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)]
@@ -201,6 +214,8 @@ const stage = $('#stage'),
   dialog = $('dialog'),
   pop = $('#popover')
 const layouts = {
+  home: 'Furnished home',
+  entry: 'Door-side desk',
   plan: 'Single desk',
   aisle: 'Clear aisle',
   compact: 'Compact desks',
@@ -208,9 +223,9 @@ const layouts = {
   shell: 'Developer shell',
 }
 const state = {
-  room: 'master',
-  layout: 'plan',
-  items: preset('plan'),
+  room: 'living',
+  layout: 'home',
+  items: preset('home'),
   mode: '3d',
   tool: 'select',
   wall: 'auto',
@@ -222,7 +237,7 @@ const state = {
   snap: true,
   dirty: false,
 }
-const storeKey = 'skyline-kuchai-v1'
+const storeKey = document.body.dataset.startRoom ? 'skyline-kuchai-furnished-offline-v1' : 'skyline-kuchai-v1'
 let local = true,
   undo = [],
   redo = [],
@@ -234,12 +249,12 @@ const all = () => state.room === 'all'
 const here = () => state.items.filter((i) => all() || i.room === state.room)
 const selected = () => state.items.find((i) => i.id === state.selected)
 const snapshot = () =>
-  JSON.stringify({ version: 2, layout: state.layout, items: state.items, dirty: state.dirty })
+  JSON.stringify({ version: 3, layout: state.layout, items: state.items, dirty: state.dirty })
 function restore(data) {
   const parsed = JSON.parse(data),
     { items, layout, version } = parsed
   if (
-    ![1, 2].includes(version) ||
+    ![1, 2, 3].includes(version) ||
     !Array.isArray(items) ||
     items.length > 300 ||
     !Object.keys(layouts).includes(layout)
@@ -281,12 +296,21 @@ function restore(data) {
   state.selected = null
 }
 try {
-  const s = localStorage.getItem(storeKey)
-  if (s) restore(s)
+  const s =
+    localStorage.getItem(storeKey) ||
+    (document.body.dataset.startRoom && localStorage.getItem('skyline-kuchai-bedroom2-study-v1'))
+  if (s) {
+    restore(s)
+    if (!state.dirty && JSON.parse(s).version < 3) {
+      state.items = preset('home')
+      state.layout = 'home'
+    }
+  }
 } catch {
   local = false
 }
 const view = createView(stage, () => state)
+const mover = createMover(state, view, { commit, changeTool, toast, ui })
 const tour = createTour(state, view, { leave: leaveWalk, toast, closePop })
 let previousMode = '3d'
 let savedEditor = null
@@ -349,9 +373,17 @@ function history(back) {
   const source = back ? undo : redo,
     target = back ? redo : undo
   if (!source.length) return
+  const n = state.items.filter((i) => i.parked).length
   target.push(snapshot())
   restore(source.pop())
-  saveChange()
+  if (state.tab === 'storage' && n > state.items.filter((i) => i.parked).length) state.tab = 'mine'
+  $('#toast').textContent = ''
+  if (state.tab === 'storage' && !state.items.some((i) => i.parked)) state.tab = 'mine'
+  if (state.tab === 'mine' && !here().some((i) => !i.gift && !i.parked) && here().some((i) => i.parked))
+    state.tab = 'storage'
+  persist()
+  view.updateScene()
+  ui()
 }
 function changeRoom(room) {
   state.room = room
@@ -382,8 +414,11 @@ function uiMode() {
     state.tool === 'measure'
       ? icon('Ruler') + (points.length === 1 ? 'Choose the second point' : 'Pick two floor points')
       : icon('Mouse') +
-        (state.mode === '3d' && state.tool === 'select' ? 'Drag to orbit' : 'Drag to pan') +
-        ' <b>·</b> Scroll to zoom'
+        (state.tool === 'pan'
+          ? 'Drag to pan · Scroll to zoom'
+          : state.mode === '3d'
+            ? 'Drag a piece to move · Drag space to orbit'
+            : 'Drag to move · Drag outside to store')
   stage.className = state.tool
 }
 function imageFor(i) {
@@ -410,7 +445,7 @@ const brief = (i) =>
 function itemRow(i) {
   return (
     '<div class="row ' +
-    (i.hidden ? 'dim' : '') +
+    (i.hidden && !i.parked ? 'dim' : '') +
     '"><button class="item" data-a="item:' +
     i.id +
     '">' +
@@ -418,11 +453,68 @@ function itemRow(i) {
     '<span class="copy"><strong>' +
     title(i) +
     '</strong><small>' +
-    esc(i.parked ? 'Unplaced · Edit to fit' : all() ? roomName(i.room) : brief(i)) +
+    esc(
+      i.parked ? roomName(i.room) + ' · ' + i.w + ' × ' + i.d + ' cm' : all() ? roomName(i.room) : brief(i),
+    ) +
     '</small></span></button>' +
-    btn('hide:' + i.id, i.hidden ? 'EyeOff' : 'Eye', (i.hidden ? 'Show ' : 'Hide ') + i.name) +
+    (i.parked
+      ? '<button class="restore-piece" data-a="move:' +
+        i.id +
+        '" aria-label="Place ' +
+        esc(i.name) +
+        '">Place</button>'
+      : btn('store:' + i.id, 'Archive', 'Store ' + i.name) +
+        btn('hide:' + i.id, i.hidden ? 'EyeOff' : 'Eye', (i.hidden ? 'Show ' : 'Hide ') + i.name)) +
     '</div>'
   )
+}
+function roomNotes(room) {
+  const n = {
+    master: [
+      '62 cm beside the bed',
+      'Both LANESUND cabinets fit here with their doors closed. PAX is in Storage.',
+    ],
+    second:
+      state.layout === 'home'
+        ? [
+            '60 cm beside the bed',
+            'The chair sits left of the bed with 28 cm of pull-back. The foot gap is only 31 cm.',
+          ]
+        : [
+            '77 cm from bed to desk',
+            'The chair has 17 cm of pull-back from the tucked position. Leave space for the curtains.',
+          ],
+    third: [
+      '60 cm beside the bed',
+      'The gap at the foot is 49 cm. Tuck the stool under the writing table to walk past.',
+    ],
+    living: [
+      'Facing the sofa',
+      'The television rests on a 50 cm cabinet. The space between sofa and cabinet is 168 cm.',
+    ],
+    dining: [
+      'Four places',
+      'The right-hand aisle is about 78 cm with the chairs in their starting positions.',
+    ],
+    all: [
+      'Furnished home',
+      'Both queen beds fit in the model. PAX is in Storage so the path to the master desk stays clear.',
+    ],
+  }[room]
+  return n
+    ? '<div class="unplaced"><b>' +
+        n[0] +
+        '</b>' +
+        n[1] +
+        (room === 'second'
+          ? '<button class="text-link" data-a="preset:' +
+            (state.layout === 'home' ? 'entry' : 'home') +
+            '">Try ' +
+            (state.layout === 'home' ? 'door-side' : 'window') +
+            ' desk</button>'
+          : '') +
+        '</div>'
+    : ''
 }
 function ui() {
   uiMode()
@@ -438,7 +530,16 @@ function ui() {
     return
   }
   const isgift = state.tab === 'gift',
-    list = here().filter((i) => !!i.gift === isgift)
+    stored = state.items.filter((i) => i.parked),
+    storage = state.tab === 'storage',
+    list = storage ? stored : here().filter((i) => !i.parked && !!i.gift === isgift)
+  const [x1, z1, x2, z2] = bounds(state.room)
+  const roomSize = all()
+    ? '920 sq ft'
+    : state.room === 'ledge'
+      ? 'Service area'
+      : ((x2 - x1) / 100).toFixed(2) + ' × ' + ((z2 - z1) / 100).toFixed(2) + ' m'
+  const space = storage ? 'Stored pieces' : 'Room items'
   const issues = problems(here())
   const n = issues.length
   const showMaster = all() || state.room === 'master'
@@ -460,53 +561,96 @@ function ui() {
       : n
         ? n + ' fit issues'
         : 'Check layout'
-  const notes =
-    !isgift && showMaster && !state.dirty
-      ? single
-        ? '<div class="unplaced"><b>Window wall · ' +
-          shortfall +
-          ' cm short</b>One 160 cm desk fits. This layout leaves out the second workstation and both LANESUND cabinets.</div>'
-        : state.layout === 'aisle'
-          ? '<div class="unplaced"><b>62 cm beside the bed</b>Both LANESUND cabinets are here. The wardrobe and second workstation are in Bedroom 2.</div>'
-          : ''
-      : ''
+  const notes = storage
+    ? ''
+    : !isgift && furnished(state.layout) && !state.dirty
+      ? roomNotes(state.room)
+      : !isgift && showMaster && !state.dirty
+        ? single
+          ? '<div class="unplaced"><b>Window wall · ' +
+            shortfall +
+            ' cm short</b>One 160 cm desk fits. This layout leaves out the second workstation and both LANESUND cabinets.</div>'
+          : state.layout === 'aisle'
+            ? '<div class="unplaced"><b>62 cm beside the bed</b>Both LANESUND cabinets are here. The wardrobe and second workstation are in Bedroom 2.</div>'
+            : ''
+        : ''
   const gapNote =
     narrow && !isgift
       ? '<div class="fit-warning">Only <b>' +
         gap +
         ' cm</b> between the bed and PAX. The 44 cm walker cannot pass. <button class="text-link" data-a="preset:aisle">Try Clear aisle</button></div>'
       : ''
-  const scroll = side.querySelector('.list')?.scrollTop || 0
+  const scroll = side.querySelector('.list[data-list="' + state.tab + '-' + state.room + '"]')?.scrollTop || 0
+  const mine = !isgift && !storage
   side.innerHTML =
-    '<div class="aside-head"><div class="between"><div class="flex"><h2>Room items</h2><span class="count">' +
+    '<div class="aside-head"><div class="between"><div class="flex"><h2>' +
+    space +
+    '</h2><span class="count">' +
     list.length +
     '</span></div>' +
     btn('info', 'Info', 'Dimensions and sources') +
     '</div>' +
-    '<div class="tabs"><button data-a="mine" class="' +
-    (!isgift ? 'active' : '') +
+    '<div class="tabs">' +
+    '<button data-a="mine" class="' +
+    (mine ? 'active' : '') +
     '">' +
     icon('Armchair') +
-    'Furniture</button><button data-a="gift" class="' +
+    'Furniture</button>' +
+    '<button data-a="gift" class="' +
     (isgift ? 'active' : '') +
-    '">' +
+    '" title="Developer gifts">' +
     icon('Gift') +
-    'Developer gifts</button></div></div>' +
-    '<div class="list">' +
+    'Gifts</button>' +
+    '<button data-a="storage" class="' +
+    (storage ? 'active' : '') +
+    '">' +
+    icon('Archive') +
+    'Storage' +
+    (stored.length ? ' <b>' + stored.length + '</b>' : '') +
+    '</button></div></div>' +
+    '<div class="list" data-list="' +
+    state.tab +
+    '-' +
+    state.room +
+    '">' +
+    (storage
+      ? '<div class="store-copy">Choose Place, then drag or tap a spot in ' +
+        (all() ? 'any room' : esc(roomName(state.room))) +
+        '. Rotate if needed and press Place to finish.</div>'
+      : '<div class="line-actions"><button data-a="info">' +
+        icon('Ruler') +
+        roomSize +
+        '</button>' +
+        (mine && list.length
+          ? '<button data-a="storeAll">' +
+            icon('Archive') +
+            (all() ? 'Store all furniture' : 'Clear room') +
+            '</button>'
+          : '') +
+        '</div>') +
     (list.length
       ? list.map(itemRow).join('')
       : '<div class="blank">' +
         icon(isgift ? 'Gift' : 'PackageOpen') +
         '<b>' +
-        (isgift ? 'No gifts marked here' : 'An empty room') +
+        (storage ? 'Storage is empty' : isgift ? 'No gifts marked here' : 'An empty room') +
         '</b>' +
+        (storage
+          ? 'Use Store on any piece to move it out of the way.'
+          : isgift
+            ? 'See the sticker-marked kitchen and bathroom fittings.'
+            : 'Add a piece or bring one back from Storage.') +
         (isgift
-          ? 'See the sticker-marked kitchen and bathroom fittings.'
-          : 'Choose a piece from the library or enter your own dimensions.') +
-        (isgift ? primary('allgifts', 'House', 'See all gifts', true) : '') +
+          ? primary('allgifts', 'House', 'See all gifts', true)
+          : mine && stored.length
+            ? primary('storage', 'Archive', 'Open storage', true)
+            : '') +
         '</div>') +
     notes +
-    gapNote +
+    (storage ? '' : gapNote) +
+    (!furnished(state.layout) && !storage
+      ? '<button class="full-home" data-a="preset:home">' + icon('House') + 'View furnished home</button>'
+      : '') +
     (isgift && list.length
       ? '<div class="note">Red markers follow the show-unit stickers. Fixture sizes and accessory groupings are estimates.</div>'
       : '') +
@@ -561,11 +705,21 @@ function roomOptions(r) {
 function detail(i) {
   const issue = problems(here()).find((p) => p.i.id === i.id || p.j?.id === i.id)
   const [left, top] = bounds(i.room)
+  const gaps = i.hidden
+    ? ''
+    : '<div class="gap-card"><b>Gaps in plan view</b><div>' +
+      clearances(i, state.items)
+        .map(
+          ({ gap }, index) =>
+            '<span>' + ['Left', 'Top', 'Right', 'Bottom'][index] + '<strong>' + gap + ' cm</strong></span>',
+        )
+        .join('') +
+      '</div><small>Nearest piece or room edge in each direction</small></div>'
   side.innerHTML =
     '<div class="bar">' +
     btn('back', 'ArrowLeft', 'Back to room') +
     '<h2>Item details</h2>' +
-    btn('hide:' + i.id, i.hidden ? 'EyeOff' : 'Eye', 'Toggle visibility') +
+    (i.parked ? '' : btn('hide:' + i.id, i.hidden ? 'EyeOff' : 'Eye', 'Toggle visibility')) +
     '</div><div class="detail">' +
     '<div class="flex">' +
     imageFor(i) +
@@ -575,9 +729,15 @@ function detail(i) {
     esc(i.detail) +
     '</small></div></div>' +
     '<div class="flex">' +
-    primary('rotate', 'RotateCw', 'Rotate', true) +
-    primary('duplicate', 'Copy', 'Duplicate', true) +
+    primary('move:' + i.id, 'Move', i.parked ? 'Place' : 'Move', true) +
+    (i.parked ? '' : primary('store:' + i.id, 'Archive', 'Store', true)) +
+    btn('rotate', 'RotateCw', 'Rotate') +
+    btn('duplicate', 'Copy', 'Duplicate') +
     '</div>' +
+    (supportedScreen(i, state.items)
+      ? '<div class="note">The TV moves with this cabinet. You can move the TV separately or retrieve it from Storage after putting the cabinet away.</div>'
+      : '') +
+    gaps +
     '<form id="edit"><label>Name<input name="name" maxlength="80" value="' +
     esc(i.name) +
     '" required></label>' +
@@ -615,7 +775,7 @@ function detail(i) {
         icon('ChevronRight') +
         '</button>'
       : '') +
-    '<div class="note">X and Z are measured from the room’s top-left corner in plan view. Drag within the room or nudge 1 cm with the arrow keys. Use Room to move the piece to another room.</div>' +
+    '<div class="note">X and Z are measured from the room’s top-left corner in plan view. Use Move to reposition or rotate. Use Store to free up space. In Whole apartment, drag across rooms. Arrow keys nudge 1 cm.</div>' +
     '<button class="menu remove" data-a="delete">' +
     icon('Trash2') +
     'Remove item</button></div>'
@@ -638,6 +798,11 @@ function detail(i) {
       z: top + Number(f.get('z')),
       y: Number(f.get('y')),
     }
+    if (i.parked) {
+      commit(() => Object.assign(i, changed))
+      toast('Saved in Storage · Choose Place to position it')
+      return
+    }
     const candidate = i.room !== dest ? findPlace(changed, state.items) : changed
     const issue = candidate ? violation(candidate, state.items) : noRoom(changed, state.items)
     if (issue) {
@@ -646,14 +811,10 @@ function detail(i) {
     }
     const switched = i.room !== dest
     commit(() => {
-      if (i.parked) {
-        candidate.parked = false
-        candidate.hidden = false
-      }
-      Object.assign(i, candidate)
+      relocate(i, candidate, state.items)
       if (switched && !all()) changeRoom(dest)
       state.selected = i.id
-      state.tab = i.gift ? 'gift' : 'mine'
+      state.tab = i.parked ? 'storage' : i.gift ? 'gift' : 'mine'
     })
     toast('Changes applied')
   }
@@ -670,8 +831,8 @@ function sourceInfo() {
     'Measurements & sources',
     '<h3>Skyline Kuchai · Type C</h3><p>920 sq ft is the stated unit area. The planning model follows the 9.30 × 10.50 m dimension lines on the supplied drawing, with a stepped footprint and a projecting A/C ledge. Internal walls were traced proportionally. The ceiling is assumed to be 2.70 m high. The scenery through the windows and ceiling lights are illustrative.</p>' +
       '<div class="info"><h3>Master bedroom</h3><p>Estimated bare walls measure 3.10 × 3.20 m with a 2.00 × 1.25 m entry leg. The furnished <a target="_blank" rel="noopener noreferrer" href="https://my.matterport.com/show/?m=Lh7N631SwyH">Matterport scan</a> measured about 2.87 m across the lined sleeping area, 3.06 m from curtain to wall return, 4.29 m through the entry and 1.99 m across the entry. Curtains and joinery obscure the bare walls.</p></div>' +
-      '<p>Other scan readings were 2.60 m across Bedroom 2, 2.56 m across Bedroom 3, 2.93 m across the living area and 2.54 m along the common bath. The scaled shell uses 2.60 m, 2.60 m, 3.04 m and 2.56 m respectively. Verify finished dimensions, sockets, swing and delivery clearance on site before ordering.</p>' +
-      '<h3>Furniture dimensions</h3><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. PAX is modelled at 236.4 cm and needs installation clearance. Finishes and shapes are visual approximations.</p>' +
+      '<p>The furnished scan shows about 2.60 × 3.18 m in Bedroom 2 and 2.57 × 2.60 m in Bedroom 3. The fixed model uses 2.60 × 3.20 m and 2.60 × 2.56 m respectively. Living and dining measured about 2.93–2.96 m across, compared with 3.04 m in the drawing. The common bath measured 2.54 m deep, compared with 2.56 m in the model. Verify finished dimensions, sockets, swing and delivery clearance on site before ordering.</p>' +
+      '<h3>Furniture dimensions</h3><p>The <a href="https://www.ikea.com/ph/en/p/malm-storage-bed-black-brown-60404809/" target="_blank" rel="noreferrer">MALM</a> frame is 195 × 210 cm including the headboard. <a target="_blank" rel="noreferrer" href="https://assets.secretlab.co/assets/secretlab-titan-evo-technical-specification.pdf">Secretlab</a> lists a 70 cm wheelbase for both chair sizes. Chair heights and arm settings are approximate. The <a href="https://www.ikea.com/my/en/p/utmaning-gaming-desk-sit-stand-electric-black-s29571693/" target="_blank" rel="noreferrer">UTMANING</a> desks are set to 74 cm high. PAX is modelled at 236.4 cm and needs installation clearance. Both queen beds use a sample 156 × 205 cm frame. The small cupboards, writing table, sofa, dining set, TV and cabinet are editable planning sizes. A nominal 55-inch TV is modelled as 123 × 26 × 77 cm including its stand. Finishes and shapes are visual approximations.</p>' +
       '<h3>Developer gifts</h3><p>The model follows red stickers seen on the base cabinetry, electric hob, hood, tap, basins, toilets, heaters and bathroom accessories. The sink follows the plan. Small fittings are grouped or mirrored between baths. Verify individual accessories and supply terms with the developer. Screens and accessories on desks are styling only.</p>' +
       primary('tour', 'ExternalLink', 'View developer tour', true),
   )
@@ -715,7 +876,8 @@ function review() {
     .join('')
   showDialog(
     'Layout check',
-    notice +
+    (furnished(state.layout) && !state.dirty ? roomNotes(state.room) : '') +
+      notice +
       (issues.length ? text : '<p>All visible pieces are inside the fixed walls.</p>') +
       (master
         ? '<h3>Clear aisle</h3><p>Keep one full workstation by the window and put the other in Bedroom 2 with PAX. Both LANESUND cabinets fit in the master, leaving a 62 cm path to the chair. The cabinet doors need extra space to open. Bedroom 3 stays empty.</p>' +
@@ -795,7 +957,9 @@ function custom(key) {
       i.color +
       '"></label><button class="primary" type="submit">' +
       icon('Plus') +
-      'Add to room</button></form>',
+      'Add to room</button><button class="secondary" type="submit" value="store">' +
+      icon('Archive') +
+      'Add to storage</button></form>',
   )
   const form = $('#new')
   if (fromLink) {
@@ -820,6 +984,17 @@ function custom(key) {
       url: url(f.get('url')),
       detail: i.detail,
     })
+    if (e.submitter?.value === 'store') {
+      stash(j)
+      dialog.close()
+      commit(() => {
+        state.items.push(j)
+        state.selected = null
+        state.tab = 'storage'
+      })
+      toast('Added to Storage')
+      return
+    }
     const placed = findPlace(j, state.items)
     if (!placed) {
       let problem = form.querySelector('.fit-warning')
@@ -855,7 +1030,7 @@ function tryMove(i, patch) {
     toast('Blocked · ' + message)
     return
   }
-  commit(() => Object.assign(i, patch))
+  commit(() => relocate(i, j, state.items))
 }
 function chooseLayout(id) {
   if (state.dirty && dialog.dataset.confirm !== id) {
@@ -881,7 +1056,11 @@ function chooseLayout(id) {
     changeRoom('all')
     state.tab = 'gift'
     ui()
-  } else changeRoom('master')
+  } else if (furnished(id))
+    changeRoom(
+      id === 'entry' || state.room === 'second' ? 'second' : state.room === 'third' ? 'third' : 'living',
+    )
+  else changeRoom('master')
   toast(layouts[id] + ' loaded')
 }
 function download(blob, name) {
@@ -941,7 +1120,7 @@ function openPop(kind, el) {
       '<hr>' +
       menu('dimensions', 'Ruler', 'Room dimensions', s.dimensions) +
       menu('snap', 'Grid2x2', 'Snap to walls', s.snap) +
-      menu('decor', 'Image', 'Desk accessories', s.decor) +
+      menu('decor', 'Image', 'Decor & accessories', s.decor) +
       menu('pins', 'Gift', 'Gift markers', s.pins) +
       '<hr>' +
       menu('info', 'Info', 'Dimensions & sources') +
@@ -970,7 +1149,7 @@ function inspect(id) {
   if (!i) return
   dialog.close()
   state.selected = id
-  state.tab = i.gift ? 'gift' : 'mine'
+  state.tab = i.parked ? 'storage' : i.gift ? 'gift' : 'mine'
   document.body.classList.remove('wide')
   expandIcon()
   ui()
@@ -985,6 +1164,13 @@ function expandIcon() {
 function action(value, el) {
   const [a, id] = value.split(':'),
     i = selected()
+  if (mover.active()) {
+    if (a === 'spin') return mover.rotate()
+    if (a === 'putHere') return mover.save()
+    if (a === 'putAway') return mover.save(true)
+    if (a === 'stopPlace') return mover.cancel()
+    mover.cancel()
+  }
   if (['location', 'layouts', 'room', 'settings', 'save'].includes(a) && !id) {
     openPop(a, el)
     return
@@ -1031,6 +1217,36 @@ function action(value, el) {
     case 'close':
       dialog.close()
       break
+    case 'move': {
+      const piece = state.items.find((j) => j.id === id)
+      if (piece) mover.begin(piece)
+      break
+    }
+    case 'store': {
+      const piece = state.items.find((j) => j.id === id)
+      if (!piece) break
+      const paired = supportedScreen(piece, state.items)
+      commit(() => {
+        stash(piece, state.items)
+        state.selected = null
+        state.tab = piece.gift ? 'gift' : 'mine'
+      })
+      toast(piece.name + (paired ? ' and TV' : '') + ' moved to Storage')
+      break
+    }
+    case 'storeAll': {
+      const pieces = here().filter((j) => !j.gift && !j.parked)
+      if (pieces.length) {
+        commit(() => {
+          pieces.forEach((j) => stash(j))
+          state.tab = 'storage'
+          state.selected = null
+        })
+        toast(pieces.length + ' items stored · Undo to restore')
+      }
+      break
+    }
+    case 'storage':
     case 'mine':
     case 'gift':
       state.tab = a
@@ -1090,11 +1306,12 @@ function action(value, el) {
     case 'pins':
     case 'snap':
       state[a] = !state[a]
-      view.updateItems()
+      if (a === 'decor') view.updateScene()
+      else view.updateItems()
       toast(
         {
           dimensions: 'Room dimensions',
-          decor: 'Desk accessories',
+          decor: 'Decor & accessories',
           pins: 'Gift markers',
           snap: 'Snap to walls',
         }[a] + (state[a] ? ' on' : ' off'),
@@ -1124,13 +1341,23 @@ function action(value, el) {
         }
       }
       commit(() => {
+        const screen = supportedScreen(j, state.items)
+        if (screen) stash(screen)
         j.hidden = !j.hidden
         j.parked = false
       })
       break
     }
     case 'rotate':
-      if (i) tryMove(i, { r: (i.r + 90) % 360 })
+      if (i) {
+        const r = (i.r + 90) % 360
+        if (i.parked)
+          commit(() => {
+            i.r = r
+          })
+        else if (violation({ ...i, r }, state.items)) mover.begin(i, { rotate: true })
+        else tryMove(i, { r })
+      }
       break
     case 'duplicate':
       if (i) {
@@ -1149,6 +1376,8 @@ function action(value, el) {
     case 'delete':
       if (i)
         commit(() => {
+          const screen = supportedScreen(i, state.items)
+          if (screen) stash(screen)
           state.items = state.items.filter((j) => j !== i)
           state.selected = null
         })
@@ -1183,7 +1412,7 @@ function action(value, el) {
     case 'help':
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Use the hand or right-drag to pan. The corners icon resets the camera.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag inside the fixed walls. Change Room in the item editor to move between rooms. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Use the hand or right-drag to pan. The corners icon resets the camera.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Pick Place in Storage and tap the new position. Rotate with R, confirm with Enter or cancel with Escape. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>Edits are stored in this browser. Download a layout to keep multiple versions or move it to another device. Your edits and product links stay local.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -1213,9 +1442,7 @@ $('#import').onchange = async (e) => {
     persist()
     changeRoom('all')
     toast(
-      state.items.some((i) => i.parked)
-        ? 'Conflicting pieces were marked unplaced. Edit them to fit.'
-        : 'Layout loaded',
+      state.items.some((i) => i.parked) ? 'Layout loaded · Stored pieces are in Storage.' : 'Layout loaded',
     )
   } catch {
     toast('Could not read that layout file')
@@ -1237,24 +1464,25 @@ stage.onwheel = (e) => {
 }
 stage.onpointerdown = (e) => {
   if (state.mode === 'walk') return tour.down(e)
-  if (e.target.closest('button')) return
   const link = e.target.closest('[data-room]')
-  if (link && state.tool === 'select') {
-    changeRoom(link.dataset.room)
-    return
-  }
+  if (e.target.closest('button') && !link) return
   closePop()
   stage.focus({ preventScroll: true })
   const [x, y] = pointer(e)
   stage.setPointerCapture(e.pointerId)
   touch.set(e.pointerId, [x, y])
   if (touch.size === 2) {
-    if (drag?.id && drag.moved) endDrag()
+    if (drag?.id && drag.moved) mover.cancel()
     pinch = distance(...touch.values())
     drag = null
     return
   }
   const pt = view.point(x, y)
+  if (mover.active()) {
+    drag = { placing: true, id: e.pointerId }
+    mover.aim(...pt, e)
+    return
+  }
   if (state.tool === 'measure' && e.button === 0) {
     if (points.length === 2) points = []
     points.push(pt)
@@ -1275,20 +1503,9 @@ stage.onpointerdown = (e) => {
     pan,
     last: [x, y],
     moved: false,
-    before: snapshot(),
+    link: !pan && link?.dataset.room,
     initial: item ? [item.x, item.z] : null,
   }
-}
-function snap(value, n, list) {
-  const o = value
-  for (const b of list) {
-    const gap = Math.abs(o - b)
-    if (gap < n) {
-      value = b
-      n = gap
-    }
-  }
-  return round(value)
 }
 stage.onpointermove = (e) => {
   if (state.mode === 'walk') return tour.move(e)
@@ -1300,7 +1517,15 @@ stage.onpointermove = (e) => {
     pinch = next
     return
   }
+  if (drag?.placing) {
+    mover.aim(...view.point(x, y), e)
+    return
+  }
   if (!drag) {
+    if (mover.active()) {
+      stage.style.cursor = 'crosshair'
+      return
+    }
     if (state.tool === 'measure') {
       stage.style.cursor = 'crosshair'
       cursor = view.point(x, y)
@@ -1314,38 +1539,9 @@ stage.onpointermove = (e) => {
     dy = y - drag.last[1]
   drag.last = [x, y]
   if (drag.item) {
-    const i = drag.item
+    if (!mover.active()) mover.begin(drag.item, { drag: true })
     const pt = view.point(x, y)
-    let nx = drag.initial[0] + pt[0] - drag.pt[0],
-      nz = drag.initial[1] + pt[1] - drag.pt[1]
-    const [w, l] = size(i)
-    if (state.snap && !e.altKey) {
-      const rs = rects(i.room)
-      nx = snap(
-        nx,
-        5,
-        rs.flatMap((r) => [r[0] + w / 2, r[2] - w / 2]),
-      )
-      nz = snap(
-        nz,
-        5,
-        rs.flatMap((r) => [r[1] + l / 2, r[3] - l / 2]),
-      )
-    }
-    const dest = fitInside(i, round(nx), round(nz))
-    if (!dest) return
-    const [x1, z1] = dest
-    const issue = violation({ ...i, x: x1, z: z1 }, state.items)
-    drag.reason =
-      issue ||
-      (Math.abs(nx - x1) > 0.1 || Math.abs(nz - z1) > 0.1
-        ? 'Fixed wall · Use Room to move between rooms'
-        : '')
-    if (issue) return
-    i.x = x1
-    i.z = z1
-    state.selected = i.id
-    view.move(i)
+    mover.aim(drag.initial[0] + pt[0] - drag.pt[0], drag.initial[1] + pt[1] - drag.pt[1], e)
   } else if (drag.pan || state.mode === '2d') view.pan(dx, dy)
   else view.rotate(dx, dy)
 }
@@ -1353,15 +1549,12 @@ function endDrag() {
   if (!drag) return
   const d = drag
   drag = null
-  if (d.id) {
-    if (d.moved && (d.item.x !== d.initial[0] || d.item.z !== d.initial[1])) {
-      remember(d.before)
-      state.dirty = true
-      persist()
-      view.updateItems()
-    }
+  if (d.placing || (d.item && d.moved)) {
+    mover.finish()
+  } else if (d.link && !d.moved) {
+    changeRoom(d.link)
+  } else if (d.id) {
     inspect(d.id)
-    if (d.reason) toast(d.reason)
   } else if (!d.moved && !d.pan && state.selected) {
     state.selected = null
     ui()
@@ -1371,6 +1564,11 @@ stage.onpointerup = stage.onpointercancel = (e) => {
   if (state.mode === 'walk') return tour.up(e)
   touch.delete(e.pointerId)
   pinch = 0
+  if (e.type === 'pointercancel') {
+    drag = null
+    mover.cancel()
+    return
+  }
   endDrag()
 }
 document.addEventListener('keydown', (e) => {
@@ -1378,6 +1576,27 @@ document.addEventListener('keydown', (e) => {
     return
   const k = e.key.toLowerCase(),
     i = selected()
+  if (mover.active()) {
+    e.preventDefault()
+    if (k === 'escape') {
+      drag = null
+      mover.cancel()
+    } else if (k === 'r') mover.rotate()
+    else if (k === 'enter') {
+      drag = null
+      mover.save()
+    } else if (k === 's' && !e.metaKey && !e.ctrlKey) {
+      drag = null
+      mover.save(true)
+    } else if (k.startsWith('arrow')) {
+      const step = e.shiftKey ? 10 : 1
+      mover.nudge(
+        step * ((k === 'arrowright') - (k === 'arrowleft')),
+        step * ((k === 'arrowdown') - (k === 'arrowup')),
+      )
+    }
+    return
+  }
   if (k === 'escape') {
     closePop()
     state.selected = null
@@ -1393,6 +1612,7 @@ document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey) return
   if (['m', 'v', 'h'].includes(k)) changeTool({ m: 'measure', v: 'select', h: 'pan' }[k])
   if (!i) return
+  if (k === 's' && !i.parked) action('store:' + i.id)
   if (k === 'r') action('rotate')
   if (k === 'delete' || k === 'backspace') {
     e.preventDefault()
@@ -1478,6 +1698,7 @@ function annotations() {
   return label(nw, ne, u - x, -1) + label(a, b, end - z, -1)
 }
 state.onDraw = () => {
+  mover.draw()
   const guide = $('#guide')
   if (points.length && state.tool === 'measure') {
     const a = points[0],
@@ -1528,7 +1749,9 @@ state.onDraw = () => {
           x +
           'px;top:' +
           y +
-          'px" data-a="room:' +
+          'px" data-room="' +
+          id +
+          '" data-a="room:' +
           id +
           '">' +
           roomName(id) +
@@ -1560,18 +1783,16 @@ state.onDraw = () => {
   }
   marks.innerHTML = html
 }
+const params = new URLSearchParams(location.search)
+const initialRoom = params.get('room') || document.body.dataset.startRoom
+if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
+else if (state.layout === 'shell') {
+  state.tab = 'gift'
+  state.room = 'all'
+} else if (!furnished(state.layout)) state.room = 'master'
 view.reset()
 view.updateScene()
 ui()
-if (state.layout === 'shell') {
-  state.tab = 'gift'
-  state.room = 'all'
-  view.reset()
-  view.updateScene()
-  ui()
-}
-if (state.items.some((i) => i.parked)) toast('Some saved pieces did not fit and are marked unplaced.')
-const params = new URLSearchParams(location.search)
 const walkRoom = params.get('walk')
 if (!view.has3d) toast('WebGL unavailable · Floor plan active')
 else if (walkRoom === 'all' || roomIds.includes(walkRoom)) {

@@ -1,8 +1,43 @@
 import { bounds, rects, box, size, fitInside, contained, problems, masterFit, round } from './plan.js'
 
+// A television resting centrally on the console moves with it. The screen
+// can still be selected separately and moved to a different position.
+export function supportedScreen(unit, items) {
+  if (unit?.key !== 'tvunit' || unit.hidden) return null
+  return items.find(
+    (j) =>
+      j.key === 'tv' &&
+      !j.hidden &&
+      j.room === unit.room &&
+      j.x === unit.x &&
+      j.z === unit.z &&
+      j.r === unit.r &&
+      Math.abs(j.y - unit.y - unit.h) < 1e-6,
+  )
+}
+export function carry(unit, pose, items) {
+  const screen = supportedScreen(unit, items)
+  return screen ? { ...screen, x: pose.x, z: pose.z, r: pose.r, room: pose.room, y: pose.y + pose.h } : null
+}
+export function relocate(unit, pose, items) {
+  const screen = supportedScreen(unit, items)
+  if (screen) Object.assign(screen, carry(unit, pose, items))
+  Object.assign(unit, pose)
+}
+
 // All changes to an item run through the same geometry checks. The shell is read-only.
 export function violation(item, items) {
   const trial = { ...item, hidden: false }
+  if (item.key === 'tvunit') {
+    const base = items.find((j) => j.id === item.id)
+    const screen = carry(base, trial, items)
+    if (screen) {
+      const others = items.filter((j) => j.id !== item.id && j.id !== screen.id)
+      const reason = violation(screen, others)
+      if (reason) return 'TV · ' + reason
+      return violation(trial, others)
+    }
+  }
   if (trial.y < 0) return 'Below the floor'
   if (!contained(trial)) return 'Crosses a fixed wall'
   const self = problems([trial])[0]
@@ -86,7 +121,7 @@ export function findPlace(i, items) {
       const q = (x - x0) ** 2 + (z - z0) ** 2
       if (q >= dist) continue
       const j = { ...i, x, z }
-      if (!violation(j, others)) {
+      if (!violation(j, i.key === 'tvunit' ? items : others)) {
         best = j
         dist = q
       }
@@ -104,4 +139,114 @@ export function safeItems(list) {
     else safe.push(i)
   }
   return safe
+}
+
+// A trial position is independent of the saved item. Occupied space can be
+// crossed freely while dragging. Only a valid final pose can be committed.
+export function trialPose(piece, x, z, room, items, snap = true) {
+  const i = { ...piece, room, hidden: false, parked: false }
+  const [w, d] = size(i)
+  const xy = fitInside(i, round(x), round(z))
+  if (!xy)
+    return { item: { ...i, x: round(x), z: round(z) }, reason: 'Too large for this room at this angle' }
+  ;[i.x, i.z] = xy
+  if (snap) {
+    const xs = [i.x],
+      zs = [i.z]
+    for (const [a, t, b, u] of rects(room)) {
+      xs.push(a + w / 2, b - w / 2)
+      zs.push(t + d / 2, u - d / 2)
+    }
+    for (const other of items) {
+      if (other.hidden || other.room !== room || other.id === i.id) continue
+      const [a, t, b, u] = box(other)
+      xs.push(a - w / 2, b + w / 2)
+      zs.push(t - d / 2, u + d / 2)
+    }
+    const near = (ns, n) =>
+      [...new Set(ns.filter((a) => Math.abs(a - n) < 5))].sort((a, b) =>
+        a === n ? 1 : b === n ? -1 : Math.abs(a - n) - Math.abs(b - n),
+      )
+    for (const xx of near(xs, i.x))
+      for (const zz of near(zs, i.z)) {
+        const trial = { ...i, x: xx, z: zz }
+        if (!violation(trial, items)) return { item: trial, reason: '' }
+      }
+  }
+  return { item: i, reason: violation(i, items) }
+}
+export function stash(item, items = []) {
+  const screen = supportedScreen(item, items)
+  if (screen) stash(screen)
+  item.hidden = true
+  item.parked = true
+}
+export function returnPose(i, room, items) {
+  const candidate = { ...i, room, hidden: false, parked: false }
+  if (i.key === 'tv' && i.parked) {
+    for (const base of items.filter((j) => j.key === 'tvunit' && !j.hidden && j.room === room)) {
+      const onTop = { ...candidate, x: base.x, z: base.z, y: base.y + base.h, r: base.r }
+      if (!violation(onTop, items)) return onTop
+    }
+  }
+  if (room === i.room && !violation(candidate, items)) return candidate
+  for (const r of [i.r, (i.r + 90) % 360, (i.r + 180) % 360, (i.r + 270) % 360]) {
+    const p = findPlace({ ...candidate, r }, items)
+    if (p) return p
+  }
+  return null
+}
+
+// Measure from each side of the footprint, using the closest overlapping
+// segment of furniture or floor edge. A doorway is still a room boundary.
+// Split at floor seams so an internal return in an L-shaped room is respected.
+export function clearances(item, items) {
+  const footprint = box(item)
+  const floors = rects(item.room)
+  const neighbors = items
+    .filter(
+      (j) =>
+        j.id !== item.id &&
+        !j.hidden &&
+        item.room === j.room &&
+        Math.min(item.y + item.h, j.y + j.h) > Math.max(item.y, j.y),
+    )
+    .map(box)
+  return [0, 1, 2, 3].map((side) => {
+    const axis = side % 2,
+      across = 1 - axis,
+      dir = side < 2 ? -1 : 1
+    const edge = footprint[side],
+      low = footprint[across],
+      high = footprint[across + 2]
+    let gap = Infinity,
+      along = (low + high) / 2
+    function compare(limit, start, end) {
+      const distance = dir * (limit - edge)
+      if (start < end && distance >= -1e-6 && distance < gap) {
+        gap = Math.max(distance, 0)
+        along = (start + end) / 2
+      }
+    }
+    const breaks = [
+      low,
+      high,
+      ...floors.flatMap((r) => [r[across], r[across + 2]]).filter((a) => a > low && a < high),
+    ].sort((a, b) => a - b)
+    for (let i = 1; i < breaks.length; i++) {
+      const mid = (breaks[i - 1] + breaks[i]) / 2
+      const band = floors.filter((r) => mid >= r[across] && mid <= r[across + 2])
+      let limit = edge
+      for (let k = 0; k < band.length; k++)
+        for (const r of band) {
+          if (r[axis] <= limit + 1e-6 && r[axis + 2] >= limit - 1e-6 && dir * (r[side] - limit) > 0)
+            limit = r[side]
+        }
+      compare(limit, breaks[i - 1], breaks[i])
+    }
+    for (const r of neighbors)
+      compare(r[(side + 2) % 4], Math.max(low, r[across]), Math.min(high, r[across + 2]))
+    const at = (n) => (axis === 0 ? [n, along] : [along, n])
+    return { gap: round(gap), start: at(edge), end: at(edge + dir * gap) }
+  })
 }

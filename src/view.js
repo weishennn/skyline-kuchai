@@ -1,3 +1,4 @@
+import { styleRoom } from './styling.js'
 import * as T from 'three'
 import { buildInterior, balconySlider } from './interior.js'
 import { group, block, plane, shade, mat, windowScene, floor, furniture, cyl } from './models.js'
@@ -45,7 +46,6 @@ function wall(root, w, room) {
     part(low, 26, 1.2, t, '#c9bfb0')
     block(p, '#e8e2d8', 0, 5.5, inward * (t / 2 + 0.8), l, 11, 1.6)
     if (ids.length > 1) block(p, '#e8e2d8', 0, 5.5, -inward * (t / 2 + 0.8), l, 11, 1.6)
-    shade(p, 0, 0.21, inward * t * 0.5, l, 46, 0.26)
   } else {
     part(p, 0, 0.7, t, '#d2b792')
     for (const s of [-1, 1]) block(p, '#b89873', s * (l / 2 - 1.5), 14, 0, 3, 28, t + 1)
@@ -63,13 +63,13 @@ function wall(root, w, room) {
       if (sill) part(low, 26, 1, Math.min(5, t), '#605951')
     }
   }
-  p.userData.cut = { high, low, v, inward, ids, k }
+  p.userData.cut = { high, low, v, inward, ids, k, segment: w }
   return p
 }
 function lights(scene) {
-  const hemi = new T.HemisphereLight(0xfffaf6, 0xffebdc, 1.46)
-  const sun = new T.DirectionalLight(0xffebcd, 2.45)
-  const fill = new T.DirectionalLight(0xfffaf4, 1.05)
+  const hemi = new T.HemisphereLight(0xf6f9ff, 0xffe6d2, 1.49)
+  const sun = new T.DirectionalLight(0xffe6c3, 2.14)
+  const fill = new T.DirectionalLight(0xfff8f1, 1.07)
   fill.position.set(-300, 500, 350)
   scene.add(hemi, sun, sun.target, fill)
   sun.castShadow = true
@@ -118,6 +118,7 @@ export function createView(stage, get) {
   function updateScene() {
     const walking = get().mode === 'walk'
     const room = walking ? 'all' : get().room
+    const styled = get().decor && get().layout !== 'shell'
     scene.background = walking ? daylight : null
     if (renderer) {
       renderer.shadowMap.autoUpdate = !walking
@@ -144,7 +145,7 @@ export function createView(stage, get) {
       .filter((w) => all || w.ids.includes(room))
       .map((w) => {
         if (walking && w.k === 'slider') {
-          balconySlider(shell, w)
+          balconySlider(shell, w, styled)
           return null
         }
         return wall(shell, w, room)
@@ -158,13 +159,13 @@ export function createView(stage, get) {
           p.visible = false
       }
     }
+    buildInterior(shell, { walking, styled, room })
     if (walking) {
-      buildInterior(shell)
       for (const p of walls3) {
         p.userData.cut.high.visible = true
         p.userData.cut.low.visible = false
       }
-      sun.position.set(160, 830, -310)
+      sun.position.set(110, 710, -490)
       sun.target.position.set(460, 0, 480)
       Object.assign(sun.shadow.camera, { left: -820, right: 820, bottom: -820, top: 820, near: 5, far: 2550 })
       sun.shadow.camera.updateProjectionMatrix()
@@ -176,9 +177,12 @@ export function createView(stage, get) {
     if (model) scene.remove(model)
     model = group(scene)
     const s = get()
-    items = s.items
-      .filter((i) => !i.hidden && (s.mode === 'walk' || s.room === 'all' || s.room === i.room))
-      .map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
+    const room = s.mode === 'walk' ? 'all' : s.room
+    const shown = s.items
+      .map((i) => (s.trial?.item.id === i.id ? s.trial.item : i))
+      .filter((i) => !i.hidden && (room === 'all' || room === i.room))
+    items = shown.map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
+    if (s.decor && s.layout !== 'shell') styleRoom(model, shown, room, walls3)
     draw()
   }
   function selection(i) {
@@ -237,7 +241,17 @@ export function createView(stage, get) {
       scale = Math.max(0.02, Math.min((W - (W < 580 ? 86 : 110)) / (w + 55), (H - 153) / (d + 55)) * zoom)
       centerX = x - panX / scale
       centerZ = z - (panY + (W < 580 ? 8 : 0)) / scale
-      drawPlan(svg, s, scale, W, H, centerX, centerZ)
+      const draft = s.trial
+        ? {
+            ...s,
+            selected: null,
+            items: s.items.map((i) => {
+              const pose = [s.trial.item, s.trial.screen].find((p) => p?.id === i.id)
+              return pose ? { ...pose, hidden: !!s.trial.reason || s.trial.storing } : i
+            }),
+          }
+        : s
+      drawPlan(svg, draft, scale, W, H, centerX, centerZ)
     } else {
       const a = az * rad,
         e = alt * rad,
@@ -280,7 +294,7 @@ export function createView(stage, get) {
         if (all && s.wall === 'auto' && !full) low.scale.y = 2
         else low.scale.y = 1
       }
-      selection(s.items.find((i) => i.id === s.selected))
+      selection(!s.trial && s.items.find((i) => i.id === s.selected))
       if (
         canvas.clientWidth !== W ||
         canvas.clientHeight !== H ||
@@ -358,8 +372,9 @@ export function createView(stage, get) {
   function reset() {
     zoom = 1
     panX = panY = 0
-    az = ['kitchen', 'third', 'foyer'].includes(get().room) ? 149 : 29
-    alt = get().room === 'all' ? 62 : 42
+    const room = get().room
+    az = { kitchen: 149, foyer: 149, third: 204, second: 20, all: 12, living: 33, dining: 30 }[room] ?? 29
+    alt = { all: 66, living: 41, dining: 49, third: 56, second: 55 }[room] ?? 42
     draw()
   }
   return {
@@ -393,9 +408,11 @@ export function createView(stage, get) {
       zoom = Math.min(5, Math.max(0.35, zoom * k))
       draw()
     },
-    move(i) {
+    move(i, visible = true) {
       const g = items.find((g) => g.userData.item.id === i.id)
       if (g) {
+        g.visible = visible
+        g.rotation.y = i.r * rad
         g.position.set(i.x, i.y, i.z)
         g.userData.item = { ...i }
       }
@@ -440,11 +457,30 @@ function drawPlan(svg, s, k, w, h, x, z) {
     '" font-weight="600">' +
     str +
     '</text>'
-  let markup = ''
+  let markup = `<defs>
+    <pattern id="grain" width="30" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 2Q10 3 16 2T30 2M0 7H30M8 10H27" stroke="#fff6d9" stroke-opacity=".19" stroke-width=".87" fill="none"/>
+    </pattern>
+    <pattern id="plank" width="240" height="60" patternUnits="userSpaceOnUse">
+      <rect width="240" height="60" fill="#efdfc9"/>
+      <path d="M0 0H240M0 15H240M0 30H240M0 45H240M27 0V15M142 0V15M83 15V30M198 15V30M10 30V45M113 30V45M66 45V60M172 45V60" fill="none" stroke="#815d37" stroke-opacity=".15" stroke-width=".6"/>
+    </pattern>
+    <pattern id="porcelain" width="60" height="60" patternUnits="userSpaceOnUse">
+      <rect width="60" height="60" fill="#f0ebe2" stroke="#d3c9ba" stroke-width=".8"/>
+    </pattern>
+    <pattern id="wet-tile" width="30" height="30" patternUnits="userSpaceOnUse">
+      <rect width="30" height="30" fill="#e0dacf" stroke="#c4bcac" stroke-width=".7"/>
+    </pattern>
+    <pattern id="deck" width="60" height="15" patternUnits="userSpaceOnUse">
+      <rect width="60" height="15" fill="#d4b592"/>
+      <path d="M0 0H60" stroke="#967453" stroke-width="1.4"/>
+    </pattern>
+  </defs>`
+  const floors = { oak: 'plank', stone: 'porcelain', tile: 'wet-tile', deck: 'deck' }
   const ids = all ? roomIds : [s.room]
   for (const id of ids) {
     for (const [a, b, c, d] of rects(id))
-      markup += rec(a, b, c - a, d - b, rooms[id][1] === 'oak' ? '#ebdbc5' : '#e6e2db')
+      markup += rec(a, b, c - a, d - b, 'url(#' + floors[rooms[id][1]] + ')')
   }
   for (const { x, z, l, t, v, k, ids } of walls) {
     if (!all && !ids.includes(s.room)) continue
@@ -485,58 +521,266 @@ function drawPlan(svg, s, k, w, h, x, z) {
           b,
       )
     }
-  for (const i of s.items.filter((i) => !i.hidden && ids.includes(i.room))) {
-    markup +=
-      '<g opacity="' +
-      (i.form === 'hood' ? 0.25 : 1) +
-      '" transform="translate(' +
-      i.x +
-      ' ' +
-      i.z +
-      ') rotate(' +
-      -i.r +
-      ')">'
-    const a = -i.w / 2,
-      b = -i.d / 2
-    const active = s.selected === i.id
-    markup += rec(
-      a,
-      b,
-      i.w,
-      i.d,
-      i.color,
-      active ? '#de5827' : '#59514a',
-      i.form === 'chair' ? i.w * 0.44 : 2,
-    )
-    if (i.form === 'bed') {
-      markup +=
-        rec(a + 5, b + 9, i.w - 10, i.d - 15, '#fffbf0', 'none', 5) +
-        rec(a + 5, i.d * 0.15, i.w - 10, i.d * 0.25, '#88927a')
-      for (const q of [-0.45, 0.04]) markup += rec(i.w * q, b + 14, i.w * 0.41, 34, '#e6decc', '#b6ab99', 6)
+  // Coordinates of each symbol are local centimetres at its native size. A single
+  // scale converts the drawing to the edited footprint, including rotated items.
+  const visible = s.items.filter((i) => !i.hidden && ids.includes(i.room))
+  const ink = '#594e42',
+    line = '#56453389',
+    highlight = '#fff8e6a6'
+  function symbol(i) {
+    const c = i.color
+    const rect = (a, b, u, v, fill, rad = 0, stroke = 'none') =>
+      `<rect x="${a - u / 2}" y="${b - v / 2}" width="${u}" height="${v}" rx="${rad}" fill="${fill}" stroke="${stroke}"/>`
+    const oval = (a, b, u, v, fill, stroke = 'none') =>
+      `<ellipse cx="${a}" cy="${b}" rx="${u}" ry="${v}" fill="${fill}" stroke="${stroke}"/>`
+    const shape = (d, fill, stroke = 'none') => `<path d="${d}" fill="${fill}" stroke="${stroke}"/>`
+    const turn = (a, b, deg, body) => `<g transform="translate(${a} ${b}) rotate(${deg})">${body}</g>`
+    const draw = (u, v, body) =>
+      `<g transform="scale(${i.w / u} ${i.d / v})" stroke-width="${Math.min(pen * 0.84, 1.9)}" stroke-linejoin="round" stroke-linecap="round">${body}</g>`
+    const wood = (u, v, rad = 2) => rect(0, 0, u, v, c, rad, ink) + rect(0, 0, u, v, 'url(#grain)', rad)
+    const foliage = (a, b, r) => {
+      let out = oval(0, 0, 12, 12, '#e9dfce', line) + oval(0, 0, 10, 10, '#654b36')
+      for (let j = 0; j < 9; j++)
+        out += turn(
+          0,
+          0,
+          j * 137,
+          shape(
+            j < 5 ? 'M0 0Q-18 -10 0 -22Q16 -8 0 0' : 'M0 0Q-12 -7 0 -15Q11 -4 0 0',
+            ['#506853', '#6f8056', '#889969'][j % 3],
+          ),
+        )
+      return `<g transform="translate(${a} ${b}) scale(${r / 22})">${out}</g>`
     }
-    if (i.form === 'toilet')
-      markup +=
-        rec(-i.w * 0.4, -2, i.w * 0.8, i.d * 0.45, '#fffdf9', '#9e9d96', 16) +
-        rec(a + 1, b + 1, i.w - 2, 16, '#f3efe6', '#a4a29c', 2)
-    if (i.form === 'basin' || i.form === 'sink')
-      markup +=
-        rec(a + 5, b + 6, i.w - 10, i.d - 11, '#dddcd6', '#908d89', 6) +
-        rec(-3, -4, 6, 6, '#6e6d6a', 'none', 3)
-    if (i.form === 'desk')
-      markup += rec(-32, b + 15, 64, 6, '#9a9a99') + rec(-24, 3, 48, 14, '#757575', 'none', 2)
-    if (i.form === 'hob')
-      for (const u of [-13, 13])
-        for (const v of [-11, 11]) markup += rec(u - 8, v - 8, 16, 16, '#292928', '#777777', 8)
-    if (i.form === 'chair') markup += rec(-i.w * 0.31, b + 3, i.w * 0.62, i.d * 0.2, '#555250', 'none', 6)
-    if (['wardrobe', 'cabinet'].includes(i.form)) markup += rec(a, -b - 6, i.w, 5, '#382f26')
-    if (!contained(i)) markup += rec(a, b, i.w, i.d, '#e0613233', '#cf502c', 2)
-    if (active) markup += rec(a - 2, b - 2, i.w + 4, i.d + 4, 'none', '#e26931', 3)
+    switch (i.form) {
+      case 'sofa': {
+        let out = rect(0, 0, 215, 90, c, 7, ink)
+        for (const a of [-60, 0, 60])
+          out += rect(a, 12, 59, 62, '#ffffff2b', 6, line) + rect(a, -25, 59, 25, '#fff8eb61', 6, line)
+        for (const a of [-98, 98]) out += rect(a, 0, 17, 88, '#ffffff33', 5, line)
+        if (s.decor) {
+          out +=
+            shape('M33 -7Q53 -13 73 -5L76 43H35Z', '#c69a76') + shape('M36 33H75M36 38H75', 'none', highlight)
+          for (const [a, b, angle, col] of [
+            [-68, -4, 12, '#81917b'],
+            [-48, 9, -8, '#b76e50'],
+            [68, -4, -12, '#efe1c8'],
+            [48, 9, 8, '#7a8974'],
+          ])
+            out += turn(a, b, angle, rect(0, 0, 36, 23, col, 6, line))
+        }
+        return draw(215, 90, out)
+      }
+      case 'table': {
+        let out = wood(160, 85, 3)
+        if (s.decor) {
+          const setting =
+            oval(0, 0, 17.6, 17.6, '#d1b994') +
+            oval(0, 0, 11.7, 11.7, '#fffaf0', line) +
+            oval(0, 0, 6.5, 6.5, '#dfdcc5') +
+            rect(-15, 0, 5, 19, '#73816a', 1) +
+            rect(14, 0, 1.6, 18, '#efeadf') +
+            oval(15, -15, 3.2, 3.2, '#b6c8c0', line)
+          for (const a of [-40, 40]) for (const b of [-23, 23]) out += turn(a, b, b < 0 ? 180 : 0, setting)
+          out += foliage(0, 0, 12)
+        }
+        return draw(160, 85, out)
+      }
+      case 'seat':
+        return draw(
+          48,
+          51,
+          rect(0, 1.5, 48, 48, c, 8, ink) +
+            rect(0, 3, 41, 37, '#fff8eb35', 8, line) +
+            shape('M-24 -3V-14Q0 -36 24 -14V-3Q0 -23 -24 -3', c, ink),
+        )
+      case 'tvunit':
+        return draw(
+          180,
+          38,
+          wood(180, 38) +
+            rect(0, 16, 178, 4, '#4c312859') +
+            rect(0, 16, 60, 4, '#42382e') +
+            (s.decor
+              ? foliage(-75, -3, 10) + oval(76, 1, 7, 7, '#ba8361', line) + oval(76, 1, 3, 3, '#6f5444')
+              : ''),
+        )
+      case 'tv':
+        return draw(
+          123,
+          26,
+          rect(-43, 0, 3.2, 26, c, 1) +
+            rect(43, 0, 3.2, 26, c, 1) +
+            rect(0, -4.4, 91, 3.7, '#30302d', 1) +
+            rect(0, -1.75, 123, 4, c, 1, '#12161b') +
+            rect(0, 0, 121, 1.2, '#a1b9b2'),
+        )
+      case 'plant':
+        return draw(45, 45, foliage(0, 0, 22.5))
+      case 'vanity':
+        return draw(
+          80,
+          40,
+          wood(80, 40) + rect(0, 17, 69, 4, '#5839205c', 1) + oval(0, 18, 2, 1.7, '#e2c999'),
+        )
+      case 'stool': {
+        // A dashed rim shows the outline of a seat under a writing table.
+        const stool = box(i)
+        const under = visible.some(
+          (j) =>
+            j.form === 'vanity' &&
+            j.y + j.h > i.y + i.h &&
+            box(j).every((n, t) => (t < 2 ? n <= stool[t] : n >= stool[t])),
+        )
+        const seat = oval(0, 0, 16, 16, c, ink) + oval(0, 0, 13, 13, '#ffffff22', highlight)
+        return draw(32, 32, under ? '<g opacity=".8" stroke-dasharray="4 2">' + seat + '</g>' : seat)
+      }
+      case 'wardrobe':
+        return i.w <= 120
+          ? draw(
+              80,
+              40,
+              wood(80, 40) + rect(0, 16, 77, 6, '#ddd2bc', 1, line) + rect(-30, 17, 4, 3, '#836a50', 1),
+            )
+          : draw(
+              200,
+              66,
+              wood(200, 66) +
+                rect(-49, 27, 99, 5, '#382f26') +
+                rect(49, 30, 99, 5, '#382f26') +
+                rect(0, -3, 2, 54, line),
+            )
+      case 'cabinet': {
+        let out = wood(121, 37)
+        for (const a of [-39, 0, 39])
+          out += rect(a, 14, 36, 6, '#b3c4bc', 1, ink) + oval(a + 12, 16, 1.5, 1.5, '#dbba86')
+        return draw(121, 37, out)
+      }
+      case 'bed': {
+        const accent = { second: '#8a9e9e', third: '#bb8068' }[i.room] || '#7c8974'
+        let out =
+          wood(195, 210, 3) +
+          rect(0, 2, 187, 198, '#fffbf0', 5, line) +
+          rect(0, -35, 187, 24, '#f3ebdd', 3, line)
+        for (const side of [-1, 1])
+          out += turn(
+            45 * side,
+            -73,
+            side * 2,
+            rect(0, 0, 83, 42, '#fffdf6', 8, line) + rect(0, 14, 71, 29, '#d8cbbb', 7, line),
+          )
+        return draw(
+          195,
+          210,
+          out +
+            rect(0, -43, 67, 22, accent, 7, line) +
+            rect(0, 61, 190, 60, accent, 2) +
+            shape('M-94 78H94M-94 83H94', 'none', highlight),
+        )
+      }
+      case 'desk': {
+        let out = rect(0, 0, 160, 80, c, 3, ink)
+        if (s.decor) {
+          const offset = i.room === 'second' ? -20 : 0
+          out += turn(
+            offset,
+            0,
+            0,
+            rect(0, -20, 26, 16, '#54504d', 2) +
+              rect(0, -20, 70, 5, '#a7aca4', 2) +
+              rect(3, 13, 81, 32, '#48484e', 2) +
+              rect(-5, 14, 43, 15, '#777774', 2) +
+              oval(25, 14, 4, 6, '#18191c') +
+              rect(-46, -20, 10, 10, '#424243', 2) +
+              rect(46, -20, 10, 10, '#424243', 2),
+          )
+          out += foliage(offset ? 60 : -66, -23, 8)
+        }
+        return draw(160, 80, out)
+      }
+      case 'chair':
+        return draw(
+          70,
+          70,
+          oval(0, 0, 35, 35, '#37352e26', line) +
+            rect(0, 1, 54, 49, c, 10, ink) +
+            rect(0, -22, 47, 18, '#524f4d', 5, ink) +
+            rect(-29, 3, 9, 26, '#545452', 3, ink) +
+            rect(29, 3, 9, 26, '#545452', 3, ink) +
+            shape('M-6 -26L0 -20L6 -26', 'none', '#c88461'),
+        )
+      case 'base':
+        return draw(
+          282,
+          60,
+          rect(0, 0, 282, 60, c, 2, ink) +
+            rect(0, 0, 280, 56, '#fffdf7cb', 1) +
+            rect(0, 28, 281, 2, '#b9ad99'),
+        )
+      case 'toilet':
+        return draw(
+          40,
+          68,
+          oval(0, 8, 19, 26, c, ink) +
+            oval(0, 9, 13, 18, '#e7e8e2', line) +
+            rect(0, -24, 40, 20, c, 4, ink) +
+            oval(0, -22, 2, 2, '#979c99'),
+        )
+      case 'basin':
+      case 'sink':
+        return draw(
+          55,
+          45,
+          rect(0, 0, 55, 45, c, 5, ink) +
+            rect(0, 3, 46, 30, '#d1d8d6', 7, line) +
+            oval(0, 6, 2.3, 2.3, '#797d77') +
+            rect(0, -11, 4, 17, '#818785', 2),
+        )
+      case 'hob': {
+        let out = rect(0, 0, 60, 51, c, 2, ink)
+        for (const a of [-14, 14]) for (const b of [-12, 12]) out += oval(a, b, 9, 9, 'none', '#bfc0bf')
+        return draw(60, 51, out)
+      }
+      case 'hood':
+        return draw(60, 41, rect(0, 0, 60, 41, c, 2, ink) + rect(0, 19, 58, 2, '#373739'))
+      case 'fridge':
+        return draw(
+          90,
+          72,
+          rect(0, 0, 90, 72, c, 3, ink) +
+            rect(-22, 32, 43, 6, '#dcdedc', 2, line) +
+            rect(22, 32, 43, 6, '#dcdedc', 2, line),
+        )
+      case 'washer':
+        return draw(
+          60,
+          62,
+          rect(0, 0, 60, 62, c, 2, ink) + rect(0, 26, 56, 8, '#acb4b2', 1) + oval(13, 26, 3, 3, ink),
+        )
+      default:
+        return draw(80, 45, rect(0, 0, 80, 45, c, 3, ink))
+    }
+  }
+
+  for (const i of visible) {
+    markup += `<g opacity="${i.form === 'hood' ? 0.25 : 1}" transform="translate(${i.x} ${i.z}) rotate(${-i.r})">${symbol(i)}`
+    if (!contained(i)) markup += rec(-i.w / 2, -i.d / 2, i.w, i.d, '#e0613233', '#cf502c', 2)
     markup += '</g>'
   }
-  if (all)
+  const selected = visible.find((i) => i.id === s.selected)
+  if (selected) {
+    const [l, t, r, b] = box(selected)
+    markup += rec(l - 2, t - 2, r - l + 4, b - t + 4, 'none', '#e26931', 3)
+  }
+  if (all && !s.trial)
     for (const id of ids) {
       if (['ledge', 'foyer', 'hall'].includes(id)) continue
-      const [a, b] = pos(rects(id)[0]),
+      const room = rects(id)[0],
+        [a, mid] = pos(room),
+        b =
+          id === 'dining' && visible.some((i) => i.room === 'dining')
+            ? room[1] + (mid - room[1]) * 0.34
+            : mid,
         name = roomName(id),
         cw = font * (name.length * 0.55 + 1)
       markup +=

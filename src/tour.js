@@ -1,5 +1,5 @@
 import { masterGap } from './placement.js'
-import { walls, rects, box, roomName } from './plan.js'
+import { furnished, walls, rects, box, roomName } from './plan.js'
 import { moveWalker, roomAt, walkStart } from './walk.js'
 
 const $ = (q) => document.querySelector(q)
@@ -74,10 +74,13 @@ export function createTour(state, view, { leave, toast, closePop }) {
     lastNotice = -Infinity
     $('#toast').textContent = ''
     const [x, z] = point
+    const home = furnished(state.layout)
     const angles = {
-      master: state.layout === 'aisle' ? 0 : 7,
-      second: 0,
-      third: 197,
+      master: home || state.layout === 'aisle' ? 0 : 7,
+      second: home ? (state.layout === 'entry' ? 35 : 17) : 0,
+      third: home ? 210 : 197,
+      living: home ? 4 : 0,
+      dining: home ? -20 : 0,
       kitchen: 170,
       bath: 210,
       bath2: 210,
@@ -92,7 +95,16 @@ export function createTour(state, view, { leave, toast, closePop }) {
       height: 160,
       yaw: yaw * radians,
       pitch:
-        ({ master: -19, second: -18, third: -18, bath: -38, bath2: -38, kitchen: -17 }[id] ?? -12) * radians,
+        ({
+          master: -19,
+          second: -25,
+          third: -28,
+          living: -17,
+          dining: -22,
+          bath: -38,
+          bath2: -38,
+          kitchen: -17,
+        }[id] ?? -12) * radians,
       room: null,
     }
     $('#where').textContent = roomName(id)

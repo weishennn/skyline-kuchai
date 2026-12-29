@@ -51,6 +51,7 @@
         <div id="stage" tabindex="0" aria-label="Interactive apartment editor">
           <canvas></canvas><svg class="plan" xmlns="http://www.w3.org/2000/svg"></svg><svg id="guide"></svg>
           <div id="marks"></div>
+          <svg id="footprint" aria-hidden="true"></svg>
         </div>
         <div class="top-left">
           <button data-a="room" class="float room">
@@ -82,6 +83,17 @@
           <button id="scale" data-a="reset" title="Reset camera">100%</button>
           <button class="icon" data-a="plus" title="Zoom in"><i data-i="Plus"></i></button>
           <em></em><button class="icon" data-a="reset" title="Fit to view"><i data-i="Scan"></i></button>
+        </div>
+        <div id="placeBar" hidden>
+          <div id="placeStatus" role="status"></div>
+          <div class="place-actions float">
+            <button data-a="stopPlace" title="Cancel placement" aria-label="Cancel placement">
+              <i data-i="X"></i>
+            </button>
+            <button data-a="spin"><i data-i="RotateCw"></i>Rotate</button>
+            <button data-a="putAway" id="storeDrop"><i data-i="Archive"></i>Store</button>
+            <button data-a="putHere" id="placeDone">Place</button>
+          </div>
         </div>
         <div id="tourHud" hidden>
           <button data-a="location" class="float room">

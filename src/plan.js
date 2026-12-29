@@ -161,9 +161,15 @@ export const catalog = {
   cabinet: ['LANESUND', 'Glass-door cabinet · Grey-brown', 121, 37, 152, 'cabinet', '#847361'],
   single: ['Single bed', '90 × 200 mattress', 96, 205, 88, 'bed', '#ae8967'],
   queen: ['Queen bed', '150 × 200 mattress', 156, 205, 93, 'bed', '#775139'],
-  table: ['Dining table', 'Six seats · Oak', 160, 85, 75, 'table', '#a47653'],
-  diningchair: ['Dining chair', 'Upholstered seat', 48, 51, 82, 'seat', '#b49c88'],
-  sofa: ['Three-seat sofa', 'Linen upholstery', 215, 90, 84, 'sofa', '#b5ad96'],
+  table: ['Dining table', 'Oak · Four place settings', 160, 85, 75, 'table', '#a47653'],
+  diningchair: ['Dining chair', 'Upholstered seat', 48, 51, 82, 'seat', '#c7b49a'],
+  sofa: ['Three-seat sofa', 'Linen upholstery', 215, 90, 84, 'sofa', '#d3c5af'],
+  slim: ['Slim cupboard', 'Sliding panels · Folded storage', 80, 40, 200, 'wardrobe', '#ad8768'],
+  vanity: ['Writing table', 'Oak · Single drawer', 80, 40, 75, 'vanity', '#b68a61'],
+  stool: ['Dressing stool', 'Upholstered · Tucks under table', 32, 32, 44, 'stool', '#aba98c'],
+  tvunit: ['TV cabinet', 'Low oak console', 180, 38, 50, 'tvunit', '#a17752'],
+  tv: ['55″ television', 'Flat screen with stand', 123, 26, 77, 'tv', '#262726'],
+  plant: ['Potted plant', 'Indoor foliage · Ceramic pot', 45, 45, 126, 'plant', '#d5c3aa'],
   fridge: ['Refrigerator', 'Two doors', 90, 72, 180, 'fridge', '#767474'],
   washer: ['Washer', 'Front load', 60, 62, 85, 'washer', '#eeefef'],
   custom: ['Custom piece', 'Sized block', 80, 45, 80, 'box', '#b18b69'],
@@ -200,7 +206,38 @@ export function gifts() {
     ...bath('bath2', 177),
   ]
 }
+// One centimetre system is shared by the editor, plan view and walker.
+// The two furnished layouts differ only in the middle bedroom.
+export const furnished = (layout) => layout === 'home' || layout === 'entry'
 export function preset(mode) {
+  if (furnished(mode)) {
+    const keep = preset('aisle').filter((i) => i.room !== 'second')
+    const windowDesk = mode === 'home'
+    return [
+      ...keep.filter((i) => !i.gift),
+      make('queen', 'second', windowDesk ? 518 : 493.5, windowDesk ? 269.5 : 137, windowDesk ? 180 : 270),
+      make('desk', 'second', windowDesk ? 420 : 516, windowDesk ? 96 : 332, windowDesk ? 0 : 180),
+      make('small', 'second', windowDesk ? 398 : 516, windowDesk ? 161 : 267, windowDesk ? 180 : 0),
+      make('slim', 'second', 360, 254, 90, { w: 60 }),
+      make('queen', 'third', 418, 621.5, 0, { color: '#997356' }),
+      make('slim', 'third', 576, 647, 270),
+      make('vanity', 'third', 576, 731, 270),
+      make('stool', 'third', 576, 731, 90),
+      make('sofa', 'living', 870, 246, 270),
+      make('tvunit', 'living', 638, 246, 90),
+      make('tv', 'living', 638, 246, 90, { y: 50 }),
+      make('table', 'dining', 747, 630, 90),
+      ...[-1, 1].flatMap((side) =>
+        [-1, 1].map((end) =>
+          make('diningchair', 'dining', 747 + side * 70, 630 + end * 40, side < 0 ? 90 : 270),
+        ),
+      ),
+      make('plant', 'balcony', 875, 46),
+      // The old 200 cm wardrobe is available to try again at its original size.
+      make('pax', 'second', 372, 159, 90, { hidden: true, parked: true }),
+      ...keep.filter((i) => i.gift),
+    ]
+  }
   const kit = gifts()
   if (mode === 'shell') return kit
   const master = (k, x, z, r = 0) => make(k, 'master', x + 10, z + 54, r)
@@ -330,6 +367,12 @@ export function problems(items) {
       if (Math.min(i.y + i.h, j.y + j.h) - Math.max(i.y, j.y) < 0.01) continue
       const overlap = area(box(i), box(j))
       if (overlap < 0.01) continue
+      const [seat, top] = i.form === 'stool' ? [i, j] : [j, i]
+      if (seat.form === 'stool' && top.form === 'vanity' && seat.y + seat.h <= top.y + top.h * 0.82) {
+        const across = top.r % 180 ? Math.abs(seat.z - top.z) : Math.abs(seat.x - top.x)
+        const span = top.r % 180 ? size(seat)[1] : size(seat)[0]
+        if (across + span / 2 <= top.w * 0.34) continue
+      }
       const [c, d] = i.form === 'chair' ? [i, j] : [j, i]
       if (c.form === 'chair' && d.form === 'desk' && c.r === (d.r + 180) % 360 && d.h >= 72) {
         const dz =
