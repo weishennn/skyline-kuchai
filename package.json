@@ -4,6 +4,7 @@
   "description": "Skyline Kuchai • Type C interactive apartment planner",
   "scripts": {
     "build": "node build.js",
+    "build:guest": "node build.js --guest",
     "test": "node --test",
     "start": "node serve.js"
   },

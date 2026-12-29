@@ -1,0 +1,291 @@
+.guest-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 640;
+  font-size: 13px;
+  letter-spacing: 0;
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: #eaf2ed;
+  color: #315846;
+}
+.guest-badge svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+header .brand > svg.lucide {
+  width: 31px;
+  height: 31px;
+  stroke-width: 1.8;
+  color: var(--accent);
+}
+#waiting {
+  position: absolute;
+  inset: 0;
+  background: #f7f6f3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+  padding: 24px;
+  z-index: 5;
+}
+#waiting svg.lucide {
+  width: 39px;
+  height: 39px;
+  color: var(--accent);
+}
+#waiting strong {
+  font:
+    650 18px Manrope,
+    Inter,
+    sans-serif;
+}
+#retry {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 70px;
+  font-size: 12px;
+  color: white;
+  background: #944e29;
+  border-radius: 12px;
+  padding: 10px 16px;
+}
+#workspace .tools button[aria-pressed='true'] {
+  color: #ac471c;
+  background: var(--tint);
+}
+#workspace .room-label {
+  font-size: 11px;
+  height: 23px;
+}
+#workspace .room-label:hover {
+  background: #303832;
+  color: white;
+}
+#workspace .room-label:active {
+  transform: translate(-50%, -50%);
+}
+.modes button {
+  cursor: pointer;
+}
+#guide {
+  width: 100%;
+  height: 100%;
+}
+.room-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.room-pick button {
+  padding: 14px;
+  background: #f6f5f1;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 14px;
+  white-space: normal;
+}
+.room-pick button:hover {
+  background: #ebe9e3;
+}
+.room-pick button[aria-current='true'] {
+  background: #fff3e9;
+  border-color: #ebc2aa;
+  color: #a44822;
+}
+.room-pick button:first-child {
+  grid-column: span 2;
+}
+#stage .plan [data-room] {
+  cursor: pointer;
+}
+#hint {
+  pointer-events: none;
+  bottom: 15px;
+}
+#workspace #angle {
+  width: auto;
+  padding: 0 12px;
+}
+#workspace #angle span {
+  display: inline;
+}
+@media (max-width: 350px) {
+  #workspace #angle svg {
+    display: none;
+  }
+  #workspace #angle {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 800px), (max-height: 510px) {
+  header {
+    position: relative;
+    height: calc(60px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 14px 0;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  header .brand {
+    font-size: 16px;
+  }
+  header .brand > svg.lucide {
+    width: 24px;
+    height: 24px;
+  }
+  header .brand small {
+    font-size: 10px;
+  }
+  .guest-badge {
+    font-size: 12px;
+    padding: 7px 11px;
+  }
+  .modes {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(100% + 8px);
+    background: #f2f1eeef;
+    box-shadow: 0 1px 4px #271a1217;
+    z-index: 3;
+  }
+  .modes button {
+    padding: 0 15px;
+    min-height: 34px;
+  }
+  .top-left,
+  .top-right {
+    top: 62px;
+  }
+  .top-left,
+  .tools {
+    left: 12px;
+  }
+  .top-right,
+  .zoom {
+    right: 12px;
+  }
+  .tools,
+  .zoom {
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #hint {
+    display: none;
+  }
+  .room,
+  #angle {
+    height: 39px;
+    padding: 0 10px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .room .lucide-chevron-down {
+    margin-left: 2px;
+  }
+  #workspace .room-label {
+    max-width: 100px;
+    font-size: 10px;
+    height: 20px;
+    padding: 0 5px;
+  }
+  #workspace .icon {
+    width: 38px;
+    height: 38px;
+  }
+  #workspace #scale {
+    font-size: 12px;
+    min-width: 42px;
+    padding: 1px;
+  }
+  #tourHud {
+    --small-walk: 1;
+    --edge: 12px;
+  }
+  #tourHud > .room,
+  #tourHud #mini {
+    top: 62px;
+  }
+  #walkHelp {
+    display: none;
+  }
+  .room-pick button {
+    font-size: 13px;
+    padding: 12px 5px;
+  }
+  #workspace #toast {
+    max-width: 90%;
+    white-space: normal;
+  }
+}
+@media (max-width: 800px) and (min-height: 511px) {
+  header {
+    height: calc(115px + env(safe-area-inset-top));
+    padding-bottom: 54px;
+  }
+  .modes {
+    top: auto;
+    bottom: 8px;
+  }
+  .top-left,
+  .top-right,
+  #tourHud > .room,
+  #tourHud #mini {
+    top: 13px;
+  }
+}
+@media (max-height: 510px) {
+  header {
+    height: 50px;
+    padding-top: 0;
+  }
+  header .brand small,
+  header .brand > svg.lucide {
+    display: none;
+  }
+  .modes {
+    top: 4px;
+  }
+  .modes button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .top-left,
+  .top-right,
+  #tourHud > .room,
+  #tourHud #mini {
+    top: 8px;
+  }
+  .tools,
+  .zoom {
+    bottom: 8px;
+  }
+}
+@media (max-height: 510px) and (max-width: 576px) {
+  header .brand {
+    display: none;
+  }
+  .modes {
+    left: 8px;
+    transform: none;
+  }
+  .guest-badge svg {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .room-pick button {
+    font-size: 12px;
+  }
+  header .brand {
+    font-size: 14px;
+  }
+  #workspace .icon {
+    width: 34px;
+  }
+}

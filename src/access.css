@@ -1,0 +1,112 @@
+/* Leave room for the live save status without overlapping the camera controls. */
+body:not(.walking) header {
+  gap: clamp(8px, 1.25vw, 20px);
+}
+body:not(.walking) .modes {
+  position: static;
+  transform: none;
+  margin-inline: auto;
+}
+.access {
+  display: flex;
+  border-radius: 12px;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  background: var(--soft);
+}
+.access button {
+  height: 35px;
+  padding-inline: 13px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 620;
+  color: #62645f;
+  border-radius: 9px;
+}
+.access svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.access button[aria-pressed='true'] {
+  background: #fff;
+  color: #a2441e;
+  box-shadow:
+    0 1px 5px #3c332219,
+    0 0 0 1px #00000004;
+}
+.walking .access,
+.viewing .actions :is([data-a='undo'], [data-a='redo'], em),
+.viewing aside,
+.viewing [data-a='layouts'],
+.viewing [data-a='expand'],
+.viewing #marks [data-a^='item:'] {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .modes button {
+    padding-inline: 10px;
+  }
+  .access button {
+    padding-inline: 10px;
+  }
+  .actions em {
+    margin-inline: 4px;
+  }
+}
+@media (max-width: 1020px) {
+  .actions .primary span,
+  .actions .primary svg:last-child {
+    display: none;
+  }
+  .actions .primary {
+    width: 40px;
+    padding: 0;
+  }
+}
+@media (max-width: 860px) {
+  .modes button,
+  .access button {
+    padding-inline: 8px;
+  }
+  .access svg.lucide,
+  .actions em {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  body:not(.walking) header {
+    gap: 5px;
+  }
+  .access {
+    padding: 3px;
+    gap: 0;
+  }
+  .access button {
+    height: 34px;
+    min-width: 44px;
+    font-size: 12px;
+    padding-inline: 9px;
+  }
+  .actions .primary {
+    width: 38px;
+  }
+}
+@media (max-width: 560px) {
+  body:not(.walking) .brand > div {
+    display: none;
+  }
+  body:not(.walking) .brand > svg {
+    display: block;
+  }
+}
+@media (max-width: 389px) {
+  .modes button,
+  .access button {
+    padding-inline: 5px;
+  }
+  body:not(.walking) header {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+}

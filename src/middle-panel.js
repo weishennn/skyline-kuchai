@@ -38,7 +38,7 @@ function floor(id) {
   </svg>`
 }
 
-export function studyPanel(id, preview, canApply, items = []) {
+export function studyPanel(id, preview, canApply, items = [], editing = true) {
   const chosen = studies[id]
   const gap = chairBedGap(items)
   const comparison =
@@ -66,12 +66,14 @@ export function studyPanel(id, preview, canApply, items = []) {
         ${
           preview
             ? `<a href="?room=second&amp;ideas=${id}">回家庭版</a>`
-            : canApply
-              ? `<button data-a="confirmStudy:${id}">采用此方案</button>`
-              : ''
+            : !editing
+              ? '<button data-a="editMode">进入编辑模式</button>'
+              : canApply
+                ? `<button data-a="confirmStudy:${id}">采用此方案</button>`
+                : ''
         }
         </div>
-        <small>${preview ? '试摆仅保存在本机。' : canApply ? '试摆不改变家人布局。采用前会再确认。' : '仅预览。需要原有的四件家具和无冲突的空间才能套用。'}</small>
+        <small>${preview ? '试摆仅保存在本机。' : !editing ? '查看模式不会改变布局。切换到编辑模式可继续比较。' : canApply ? '试摆不改变家人布局。采用前会再确认。' : '仅预览。需要原有的四件家具和无冲突的空间才能套用。'}</small>
       </div>
     </div>
     ${studyShopping(id)}

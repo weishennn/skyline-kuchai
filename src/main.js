@@ -18,6 +18,7 @@ import {
   Minus,
   Plus,
   Eye,
+  Pencil,
   EyeOff,
   Gift,
   Armchair,
@@ -108,6 +109,8 @@ import { familyPlan, rebaseStack } from './cloud.js'
 import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
 import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
 import { dimensionOverlay } from './dimensions.js'
+import { roomLabels } from './room-labels.js'
+import { createAccess } from './access.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
 import { measurementList, bindMeasurementSearch } from './measurements.js'
@@ -130,6 +133,7 @@ const iconset = {
   Minus,
   Plus,
   Eye,
+  Pencil,
   EyeOff,
   Gift,
   Armchair,
@@ -267,6 +271,7 @@ const dimensionKey = 'skyline-show-dimensions'
 try {
   state.dimensions = localStorage.getItem(dimensionKey) !== 'off'
 } catch {}
+const access = createAccess(state, state.dimensions)
 const params = new URLSearchParams(location.search)
 const studyPreview = Object.keys(studies).find((id) => params.get('preview') === 'second-' + id)
 let studySelection =
@@ -455,6 +460,7 @@ function remember(s = snapshot()) {
   redo = []
 }
 function persist(replace = false) {
+  if (!access.editing) return
   if (family) return family.save(snapshot(), replace)
   try {
     localStorage.setItem(storeKey, snapshot())
@@ -476,6 +482,7 @@ function localStatus() {
   button.title = local ? 'Saved on this device · Layout options' : 'This browser could not save your changes'
 }
 function commit(edit, dirty = true) {
+  if (!access.editing) return
   remember()
   edit()
   state.dirty = dirty
@@ -487,6 +494,7 @@ function saveChange(replace = false) {
   ui()
 }
 function history(back) {
+  if (!access.editing) return
   const source = back ? undo : redo,
     target = back ? redo : undo
   if (!source.length) return
@@ -542,16 +550,25 @@ function uiMode() {
   $('[data-a="3d"]').disabled = $('[data-a="walk"]').disabled = !view.has3d
   $('[data-a="wall"]').disabled = state.mode === '2d'
   $('#angle').hidden = state.mode !== '3d'
+  const select = $('[data-a="select"]')
+  select.title = access.editing
+    ? 'Select and move (V)'
+    : state.mode === '3d'
+      ? 'Orbit (V)'
+      : 'Pan floor plan (V)'
+  select.setAttribute('aria-label', select.title)
   cameraLabel()
   $('#hint').innerHTML =
     state.tool === 'measure'
       ? icon('Ruler') + (points.length === 1 ? 'Choose the second point' : 'Pick two floor points')
       : icon('Mouse') +
-        (state.tool === 'pan'
+        (state.tool === 'pan' || (!access.editing && state.mode === '2d')
           ? 'Drag to pan · Scroll to zoom'
-          : state.mode === '3d'
-            ? 'Drag a piece to move · Drag space to orbit'
-            : 'Drag to move · Drag outside to store')
+          : !access.editing
+            ? 'Drag to rotate · Scroll to zoom'
+            : state.mode === '3d'
+              ? 'Drag a piece to move · Drag space to orbit'
+              : 'Drag to move · Drag outside to store')
   stage.className = state.tool
 }
 function imageFor(i) {
@@ -742,8 +759,8 @@ function ui() {
   $('#roomName').textContent = roomName(state.room)
   $('#layoutName').textContent =
     (studyPreview ? '试摆 · ' + studies[studyPreview].tab : layouts[state.layout]) + (state.dirty ? ' •' : '')
-  $('[data-a="undo"]').disabled = !undo.length
-  $('[data-a="redo"]').disabled = !redo.length
+  $('[data-a="undo"]').disabled = !access.editing || !undo.length
+  $('[data-a="redo"]').disabled = !access.editing || !redo.length
   const i = selected()
   if (deskPreview && (i?.id !== deskPreview.id || state.trial || i.hidden)) {
     deskPreview = null
@@ -751,6 +768,11 @@ function ui() {
   }
   document.body.classList.toggle('editing', !!i)
   tray.sync(i?.id)
+  if (!access.editing) {
+    side.replaceChildren()
+    view.draw()
+    return
+  }
   if (deskPreview) {
     side.innerHTML = comparePanel(deskPreview, i, state.items, { btn, esc, icon })
     const range = $('#deskHeight')
@@ -1141,6 +1163,7 @@ function detail(i) {
   }
   $('#edit').onsubmit = (e) => {
     e.preventDefault()
+    if (!access.editing) return
     const f = new FormData(e.target),
       dest = f.get('room')
     const changed = {
@@ -1352,6 +1375,7 @@ function custom(key) {
   }
   form.onsubmit = (e) => {
     e.preventDefault()
+    if (!access.editing) return
     const f = new FormData(form),
       room = f.get('room')
     const choice = f.get('key') || key
@@ -1473,6 +1497,19 @@ function openPop(kind, el) {
       '<hr>' +
       menu('compare', 'ClipboardList', 'Compare layouts') +
       menu('restart', 'RefreshCcw', 'Reset current layout')
+  } else if (kind === 'save' && !access.editing) {
+    html =
+      (family
+        ? '<div class="sub">Share with friends</div>' +
+          menu('shareView', 'Eye', 'Copy view-only link') +
+          '<a class="menu guest-link" target="_blank" rel="noopener noreferrer" href="' +
+          esc(connection.viewURL) +
+          '">' +
+          icon('ExternalLink') +
+          'Open view-only tour</a><hr>'
+        : '') +
+      menu('capture', 'Camera', 'Export view') +
+      menu('help', 'Keyboard', 'Controls & shortcuts')
   } else if (kind === 'save') {
     html =
       '<div class="sub">' +
@@ -1506,9 +1543,9 @@ function openPop(kind, el) {
       menu('dimensions', 'Ruler', 'Show sizes · cm + ft', s.dimensions) +
       menu('measurements', 'ClipboardList', 'All dimensions') +
       menu('labels', 'Building2', 'Room labels in 3D', s.labels !== false) +
-      menu('snap', 'Grid2x2', 'Snap to walls', s.snap) +
+      (access.editing ? menu('snap', 'Grid2x2', 'Snap to walls', s.snap) : '') +
       menu('decor', 'Image', 'Decor & accessories', s.decor) +
-      menu('pins', 'Gift', 'Gift markers', s.pins) +
+      (access.editing ? menu('pins', 'Gift', 'Gift markers', s.pins) : '') +
       '<hr>' +
       menu('info', 'Info', 'Dimensions & sources') +
       menu('help', 'Keyboard', 'Controls')
@@ -1561,9 +1598,65 @@ function exportPlan() {
   plan.append(guide)
   return new Blob([new XMLSerializer().serializeToString(plan)], { type: 'image/svg+xml' })
 }
+function accessChrome() {
+  const editing = access.editing
+  document.body.classList.toggle('viewing', !editing)
+  stage.setAttribute('aria-label', editing ? 'Interactive apartment editor' : 'View the apartment')
+  for (const mode of ['viewMode', 'editMode']) {
+    $('[data-a="' + mode + '"]').setAttribute('aria-pressed', String((mode === 'editMode') === editing))
+  }
+  const button = $('header [data-a="save"]')
+  const rememberIcon = editing ? 'Save' : connection ? 'Link2' : 'Camera'
+  if (button.dataset.icon !== rememberIcon) {
+    button.dataset.icon = rememberIcon
+    button.querySelector('svg').outerHTML = icon(rememberIcon)
+  }
+  const label = button.querySelector('span')
+  if (!editing) {
+    label.textContent = connection ? 'Share' : 'Options'
+    button.title = connection ? 'Share a view-only link' : 'View options'
+    button.setAttribute('aria-label', button.title)
+  } else if (connection) {
+    label.textContent = $('#phoneSync').textContent || 'Connecting'
+    button.title = label.textContent + ' · Family sharing and history'
+    button.setAttribute('aria-label', button.title)
+  } else {
+    button.removeAttribute('aria-label')
+    localStatus()
+  }
+}
+function switchAccess(editing, discard = false) {
+  closePop()
+  if (editing === access.editing || state.mode === 'walk') return
+  if (!editing && !discard && (mover.active() || $('#edit[data-touched]'))) {
+    showDialog(
+      'Leave this edit?',
+      '<p>The current preview or unapplied form changes will be discarded. Saved changes stay in the layout.</p>' +
+        primary('close', 'Pencil', 'Keep editing') +
+        primary('viewMode:discard', 'Eye', 'Discard and view', true),
+    )
+    return
+  }
+  const comparing = dialog.open && dialog.querySelector('.study')
+  dialog.close()
+  clearPointers()
+  mover.cancel()
+  deskPreview = previewSeat = null
+  access.switchTo(editing)
+  state.tab = ['bath', 'bath2', 'kitchen'].includes(state.room) ? 'gift' : 'mine'
+  document.body.classList.remove('wide')
+  expandIcon()
+  accessChrome()
+  changeTool('select')
+  view.updateItems()
+  ui()
+  if (comparing && editing) action('ideas:' + studySelection)
+}
 function action(value, el) {
   const [a, id] = value.split(':'),
     i = selected()
+  if (!access.allows(a)) return
+  if (a === 'viewMode' || a === 'editMode') return switchAccess(a === 'editMode', id === 'discard')
   if (mover.active()) {
     if (a === 'step') {
       step = step === 1 ? 5 : 1
@@ -1595,7 +1688,7 @@ function action(value, el) {
       studySelection = id
       showDialog(
         '中房方案 · 260 × 320 cm',
-        studyPanel(id, studyPreview, !!family && !!fitStudy(state.items, id), state.items),
+        studyPanel(id, studyPreview, !!family && !!fitStudy(state.items, id), state.items, access.editing),
       )
       return
     case 'confirmStudy':
@@ -1693,7 +1786,7 @@ function action(value, el) {
       tour.stop()
       showDialog(
         'Walk through the apartment',
-        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it. Tap the speed button to switch between 1×, 1.5× and 2×. Hold Shift for 2× or push the joystick gently for finer movement.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. The MALM 165 layout leaves a 54 cm aisle past the wardrobe and 47 cm behind tucked chairs. Pulling both chairs 30 cm out closes the path.</p><p>Press Escape or tap Exit walk to return to editing.</p>',
+        '<h3>Move</h3><p>Use W and S to go forward and back, A and D to sidestep, or drag the joystick. You can also tap a visible patch of floor to walk straight towards it. Tap the speed button to switch between 1×, 1.5× and 2×. Hold Shift for 2× or push the joystick gently for finer movement.</p><h3>Look around</h3><p>Drag the view or use the left and right arrows to turn. The room menu lets you start in another room. The map shows your position and direction.</p><h3>Clearance</h3><p>This model uses a 160 cm eye height and a 44 cm body width. Furniture, closed windows and walls block movement. The MALM 165 layout leaves a 54 cm aisle past the wardrobe and 47 cm behind tucked chairs. Pulling both chairs 30 cm out closes the path.</p><p>Press Escape or tap Exit walk to return to your previous view.</p>',
       )
       break
     case '3d':
@@ -1823,7 +1916,7 @@ function action(value, el) {
       state.dimensions = !state.dimensions
       if (!state.dimensions && state.tool === 'measure') changeTool('select')
       try {
-        localStorage.setItem(dimensionKey, state.dimensions ? 'on' : 'off')
+        if (access.editing) localStorage.setItem(dimensionKey, state.dimensions ? 'on' : 'off')
       } catch {}
       uiMode()
       view.draw()
@@ -1976,9 +2069,19 @@ function action(value, el) {
       window.open('https://my.matterport.com/show/?m=Lh7N631SwyH', '_blank', 'noopener,noreferrer')
       break
     case 'help':
+      if (!access.editing) {
+        showDialog(
+          'Explore in View',
+          '<p>Drag to orbit in 3D or pan the floor plan. Pinch or scroll to zoom. Choose a room, or use Walk to explore from eye level.</p><p>Tap cm / ft for sizes or select the ruler to measure two points. These controls only change your view.</p><p>Switch to Edit to move furniture, add items or use Undo. Each visit starts in View.</p>' +
+            (family
+              ? '<p>Share the view-only link with friends. Anyone with the family homepage can switch to Edit.</p>'
+              : ''),
+        )
+        break
+      }
       showDialog(
         'Using your planner',
-        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>The cm / ft button toggles room and furniture sizes on this device. Feet are decimal. Tap a piece for height and nearby gaps. View settings → All dimensions lists walls, doors, windows and furniture by room.</p><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The GitHub homepage opens the shared family layout on every device. Valid changes save automatically, including moves, undo, storage and furniture edits. The save menu lets you copy the link or restore a previous version. Anyone who visits the homepage can edit. Independent edits save together. Choose Review edits if two changes conflict. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
+        '<h3>Explore</h3><p>Drag open space to orbit in 3D. Scroll or pinch to zoom. Pan with two fingers. On phones, swipe the furniture handle up for the full list or down for more drawing space. Tap a piece and choose Move to position it in 1 or 5 cm steps along the plan axes. Use the hand or right-drag to pan. Use Angle to tilt the view and Top view to return to scale. The corners icon resets the camera. Select wall pieces from the item list when hidden overhead.</p><h3>Walk</h3><p>Choose Walk to start at eye level. Drag to look around and use WASD, the joystick or a tap on open floor to move. Use the room menu to start elsewhere. The eye hides the controls and the camera saves an image. Escape returns to the editor.</p><h3>Edit</h3><p>Click a piece to edit its size or finish. Drag across other pieces and drop in a clear spot. Drag well outside the room to store a piece. Select a piece in the floor plan to measure gaps to furniture and room edges. Use Whole apartment to move between rooms. Store or press S to set pieces aside. Clear room moves all your furniture into Storage, keeping developer gifts. Choose Place in Storage and tap or drag to save. A red preview stays editable. Use Rotate or R for a quarter-turn, Find fit to search for space, Done or Enter for fine adjustments, or Escape to cancel. Arrow keys move it 1 cm, Shift moves 10 cm, R turns it, and Delete removes it. Undo with Ctrl or ⌘ Z.</p><h3>Measure</h3><p>The cm / ft button toggles room and furniture sizes on this device. Feet are decimal. Tap a piece for height and nearby gaps. View settings → All dimensions lists walls, doors, windows and furniture by room.</p><p>M selects the floor ruler. Choose two points in plan view for a clear line. Measurements stay on the floor plane. V returns to selection, H pans and Escape clears the selection.</p><h3>Save</h3><p>The family homepage starts in View on each visit. Switch to Edit to make changes. Valid changes save automatically, including moves, undo, storage and furniture edits. Use Copy view-only link for friends. Copy family link · Edit gives editing access. The save menu also lets you restore a previous version. Anyone who visits the homepage can edit. Independent edits save together. Choose Review edits if two changes conflict. Keep the page open until Family · Saved appears. Choose Open local layout for a design that stays on this device. Shopping links are shared only for supported stores.</p>' +
           primary('info', 'Ruler', 'Dimensions & sources', true),
       )
       break
@@ -1999,11 +2102,13 @@ document.addEventListener('click', (e) => {
 $('#import').onchange = async (e) => {
   const f = e.target.files[0]
   e.target.value = ''
-  if (!f) return
+  if (!access.editing || !f) return
   try {
     if (f.size > 1000000) throw Error()
+    const contents = await f.text()
+    if (!access.editing) return
     const before = snapshot()
-    restore(await f.text())
+    restore(contents)
     remember(before)
     persist(true)
     changeRoom('all')
@@ -2064,7 +2169,7 @@ stage.onpointerdown = (e) => {
     return
   }
   const pan = e.button !== 0 || state.tool === 'pan' || e.shiftKey
-  const id = !deskPreview && !pan && view.pick(x, y),
+  const id = access.editing && !deskPreview && !pan && view.pick(x, y),
     item = state.items.find((i) => i.id === id)
   drag = {
     id,
@@ -2113,7 +2218,7 @@ stage.onpointermove = (e) => {
       stage.style.cursor = 'crosshair'
       cursor = view.point(x, y)
       view.draw()
-    } else stage.style.cursor = state.tool === 'select' && view.pick(x, y) ? 'move' : 'grab'
+    } else stage.style.cursor = access.editing && state.tool === 'select' && view.pick(x, y) ? 'move' : 'grab'
     return
   }
   if (!drag.moved && distance([x, y], [drag.x, drag.y]) < (e.pointerType === 'touch' ? 8 : 4)) return
@@ -2121,7 +2226,7 @@ stage.onpointermove = (e) => {
   const dx = x - drag.last[0],
     dy = y - drag.last[1]
   drag.last = [x, y]
-  if (drag.item) {
+  if (access.editing && drag.item) {
     if (!mover.active()) mover.begin(drag.item, { drag: true })
     const pt = view.point(x, y)
     mover.aim(drag.initial[0] + pt[0] - drag.pt[0], drag.initial[1] + pt[1] - drag.pt[1], e)
@@ -2143,7 +2248,7 @@ function endDrag() {
     mover.finish()
   } else if (d.link && !d.moved) {
     changeRoom(d.link)
-  } else if (d.id) {
+  } else if (access.editing && d.id) {
     inspect(d.id)
   } else if (!d.moved && !d.pan && state.selected) {
     state.selected = null
@@ -2214,7 +2319,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.metaKey || e.ctrlKey) return
   if (['m', 'v', 'h'].includes(k)) changeTool({ m: 'measure', v: 'select', h: 'pan' }[k])
-  if (!i || deskPreview) return
+  if (!access.editing || !i || deskPreview) return
   if (k === 's' && !i.parked) action('store:' + i.id)
   if (k === 'r') action('rotate')
   if (k === 'delete' || k === 'backspace') {
@@ -2279,6 +2384,12 @@ state.onDraw = (drawn) => {
       shortLandscape.matches,
     )
   const marks = $('#marks')
+  if (!access.editing) {
+    if (state.tool === 'select' && state.labels)
+      roomLabels(marks, state, view.screen, stage.clientWidth, stage.clientHeight, true)
+    else marks.replaceChildren()
+    return
+  }
   let html = ''
   if (state.tool === 'select') {
     if (all() && state.mode === '3d' && !state.dimensions && state.labels !== false)
@@ -2331,12 +2442,14 @@ state.onDraw = (drawn) => {
 }
 const initialRoom = params.get('room') || document.body.dataset.startRoom
 if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
+else if (connection) state.room = 'all'
 else if (state.layout === 'shell') {
   state.tab = 'gift'
   state.room = 'all'
 } else if (furnished(state.layout) && !studio(state.layout)) state.room = 'living'
 else state.room = 'master'
 if (['bath', 'bath2', 'kitchen'].includes(state.room)) state.tab = 'gift'
+accessChrome()
 view.reset()
 view.updateScene()
 ui()
@@ -2373,6 +2486,7 @@ if (connection) {
     primary,
     esc,
     dialog,
+    onStatus: accessChrome,
     refreshMenu() {
       if (openMenu === 'save') {
         closePop()
@@ -2414,5 +2528,6 @@ if (connection) {
   family.start().finally(initialWalk)
 } else {
   localStatus()
+  accessChrome()
   initialWalk()
 }

@@ -1,7 +1,8 @@
 import { build } from 'esbuild'
-import { readFileSync as read, writeFileSync } from 'node:fs'
+import { readFileSync as read, writeFileSync, mkdirSync } from 'node:fs'
+const guest = process.argv.includes('--guest')
 const out = await build({
-  entryPoints: ['src/main.js'],
+  entryPoints: [guest ? 'src/guest.js' : 'src/main.js'],
   bundle: true,
   minify: true,
   write: false,
@@ -17,13 +18,17 @@ const fonts = ['inter', 'manrope']
   .join('')
 const css =
   fonts +
-  ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle']
+  (guest
+    ? ['style', 'mobile-walk', 'dimensions', 'guest']
+    : ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle', 'access']
+  )
     .map((name) => read('src/' + name + '.css', 'utf8'))
     .join('\n')
-const page = read('src/page.html', 'utf8')
+const page = read(guest ? 'src/guest.html' : 'src/page.html', 'utf8')
   .replace('<!--CSS-->', () => '<style>' + css + '</style>')
   .replace(
     '<!--JS-->',
     () => '<script>' + out.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>',
   )
-writeFileSync('index.html', page)
+if (guest) mkdirSync('dist', { recursive: true })
+writeFileSync(guest ? 'dist/view.html' : 'index.html', page)

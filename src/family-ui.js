@@ -4,7 +4,7 @@ const lastKey = 'skyline-kuchai-last-family'
 const labels = {
   connecting: ['Connecting', 'Opening the family layout…'],
   saving: ['Saving…', 'Saving changes for everyone…'],
-  saved: ['Family · Saved', 'Anyone with the link can edit. Compatible changes save together.'],
+  saved: ['Family · Saved', 'Anyone with the family link can edit. Compatible changes save together.'],
   waiting: ['New edits', 'Finish editing to see the new layout.'],
   conflict: ['Review edits', 'Some changes conflict. Open Save to choose what to keep.'],
   offline: ['Offline', 'Waiting to reconnect. Retrying automatically.'],
@@ -69,6 +69,7 @@ export function connectFamily({
   esc,
   dialog,
   refreshMenu,
+  onStatus,
 }) {
   let message,
     local = true
@@ -107,6 +108,7 @@ export function connectFamily({
       const phone = document.querySelector('#phoneSync')
       phone.textContent = short
       phone.classList.toggle('warn', !['connecting', 'saving', 'saved'].includes(phase))
+      onStatus?.()
       message =
         '<div class="family-status"><b>' +
         short +
@@ -142,20 +144,30 @@ export function connectFamily({
             controller.phase === 'waiting' ? 'Load latest family layout' : 'Sync now',
           )
         : '') +
-      menu('shareFamily', 'Link2', 'Copy family link') +
+      menu('shareView', 'Eye', 'Copy view-only link') +
+      menu('shareFamily', 'Link2', 'Copy family link · Edit') +
       menu('versions', 'RotateCcw', 'Version history') +
       '<hr>'
     )
   }
-  async function copy() {
+  async function copy(viewOnly) {
+    const url = viewOnly ? connection.viewURL : connection.url
     try {
-      await navigator.clipboard.writeText(connection.url)
-      toast('Link copied · Anyone with it can edit')
+      await navigator.clipboard.writeText(url)
+      toast(viewOnly ? 'View-only link copied' : 'Family link copied · Anyone with it can edit')
     } catch {
+      const title = viewOnly ? 'View-only link' : 'Family link · Edit'
+      const hint = viewOnly
+        ? 'Friends can view the latest saved layout here.'
+        : 'Anyone with this link can edit.'
       showDialog(
-        'Family link',
-        '<p>Anyone with this link can edit. Copy the full link below.</p><input readonly id="shareURL" value="' +
-          esc(connection.url) +
+        title,
+        '<p>' +
+          hint +
+          ' Copy the full link below.</p><input readonly id="shareURL" aria-label="' +
+          title +
+          '" value="' +
+          esc(url) +
           '">',
       )
       dialog.querySelector('input').select()
@@ -239,8 +251,9 @@ export function connectFamily({
   }
   function action(name, id) {
     switch (name) {
+      case 'shareView':
       case 'shareFamily':
-        copy()
+        copy(name === 'shareView')
         break
       case 'retrySync':
         if (controller.phase === 'waiting' && !available()) {

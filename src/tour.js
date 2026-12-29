@@ -109,7 +109,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
   function jump(id) {
     const point = walkStart(id, state.items, state.layout)
     if (!point) {
-      toast('No clear walking space here. Move furniture or choose another room.')
+      toast('No clear walking space here. Choose another room.')
       return false
     }
     stop()

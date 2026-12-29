@@ -6,7 +6,13 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Sharing one home
 
-Open [the GitHub Pages homepage](https://weishennn.github.io/skyline-kuchai/) on each phone or computer. Everyone who visits the public homepage can view and edit the same home. No account, invitation code or previous visit is required. **Copy family link** copies that short address. **Family · Saved** confirms the layout reached the server. Releasing a valid drag, applying edits, changing presets, undoing or storing furniture triggers an automatic save.
+Each visit starts in **View**. Drag anywhere to orbit in 3D or pan the floor plan. Choose **Edit** to unlock furniture, changes, undo and saved revisions. Returning to View keeps your room and saved edits. This toggle prevents accidental changes on the family homepage.
+
+For friends, open **Share** in View or the save menu in Edit and select **Copy view-only link**. The [home tour](https://skyline-kuchai-family.honedcockatoo32.chatgpt.site/view.html) shows the most recent saved home in 3D, Plan and Walk. It checks for updates every six seconds while visible, pausing during gestures and Walk. Visitors can view dimensions but cannot edit, save, open history or see stored furniture in the tour. Anyone who has the separate public GitHub homepage can still edit.
+
+The tour has a separate entry point. Run `npm run build:guest` and deploy `dist/view.html` alongside the Sites worker serving the read-only `GET /api/view` endpoint. It cannot be served standalone from GitHub Pages.
+
+Open [the GitHub Pages homepage](https://weishennn.github.io/skyline-kuchai/) on each phone or computer. Everyone who visits the public homepage can view and edit the same home. No account, invitation code or previous visit is required. **Copy family link · Edit** copies that short address. **Family · Saved** confirms the layout reached the server. Releasing a valid drag, applying edits, changing presets, undoing or storing furniture triggers an automatic save.
 
 You can edit together. Moving a bed while someone moves the desk saves both changes. Even on the same piece, changing the finish and moving it can be combined. **Review edits** appears if two people choose different positions for one piece, remove and edit the same piece, or create a collision. Choose which conflicting changes to keep. Compatible changes from both sides are retained. Replacing the entire layout or opening an older draft without matching furniture IDs can require choosing a whole layout.
 
@@ -79,7 +85,7 @@ Use **cm / ft** beside the ruler to show or hide the overlay on your device. The
 
 ## On your phone
 
-Open the same site in portrait or landscape. In portrait, swipe across the furniture strip and tap a piece to edit it. Drag the handle up for the full list or down for more drawing space. Tap the chevron to expand or collapse the panel. In landscape the list moves to the side. The expand icon hides it.
+Open the same site in portrait or landscape. Choose **Edit**. In portrait, swipe across the furniture strip and tap a piece to edit it. Drag the handle up for the full list or down for more drawing space. Tap the chevron to expand or collapse the panel. In landscape the list moves to the side. The expand icon hides it.
 
 Pinch around a point to zoom and move two fingers together to pan. Tap **Move** for the placement controls. Use the arrows to adjust the position along the plan axes and tap **1 cm** to switch to **5 cm**. Red previews can be rotated freely. Drop to save a valid position or use **Store** to set the piece aside.
 

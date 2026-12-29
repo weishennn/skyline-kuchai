@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <title>Skyline Kuchai · Home tour</title>
+    <meta name="description" content="Take a view-only 3D tour of this three-bedroom home." />
+    <!--CSS-->
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <i data-i="Box"></i>
+        <div>
+          Skyline Kuchai<small>Type C <b>·</b> 920 sq ft</small>
+        </div>
+      </div>
+      <nav class="modes" aria-label="View">
+        <button data-mode="3d"><i data-i="Box"></i>3D</button>
+        <button data-mode="2d"><i data-i="Scan"></i>Plan</button>
+        <button data-mode="walk"><i data-i="Footprints"></i>Walk</button>
+      </nav>
+      <div class="guest-badge"><i data-i="Eye"></i>View only</div>
+    </header>
+    <main>
+      <section id="workspace" aria-label="Home tour">
+        <div id="stage" tabindex="0" aria-label="View the apartment">
+          <canvas></canvas><svg class="plan" xmlns="http://www.w3.org/2000/svg"></svg>
+          <svg id="guide" aria-hidden="true"></svg>
+          <div id="marks"></div>
+        </div>
+        <div class="top-left">
+          <button class="float room" data-cmd="rooms">
+            <i data-i="DoorOpen"></i><span id="room-name">Whole apartment</span><i data-i="ChevronDown"></i>
+          </button>
+        </div>
+        <div class="top-right">
+          <button class="float" id="angle" data-cmd="angle"><i data-i="Box"></i><span>Angle</span></button>
+        </div>
+        <div class="tools float">
+          <button class="icon" data-cmd="pan" aria-label="Pan" title="Pan" aria-pressed="false">
+            <i data-i="Hand"></i>
+          </button>
+          <button
+            class="icon unit-toggle"
+            data-cmd="dimensions"
+            aria-label="Show dimensions (cm + ft)"
+            title="Dimensions"
+            aria-pressed="false"
+          >
+            <span>cm</span><span>ft</span>
+          </button>
+          <button class="icon" data-cmd="help" aria-label="Controls" title="Controls">
+            <i data-i="CircleHelp"></i>
+          </button>
+        </div>
+        <div id="hint"></div>
+        <div class="zoom float">
+          <button class="icon" data-cmd="minus" aria-label="Zoom out"><i data-i="Minus"></i></button>
+          <button id="scale" data-cmd="reset" title="Reset camera">100%</button>
+          <button class="icon" data-cmd="plus" aria-label="Zoom in"><i data-i="Plus"></i></button>
+        </div>
+        <div id="tourHud" hidden>
+          <button class="float room" data-cmd="rooms">
+            <i data-i="MapPin"></i><span id="where"></span><i data-i="ChevronDown"></i>
+          </button>
+          <button class="float" id="mini" data-cmd="map" aria-label="Toggle mini map">
+            <svg viewBox="-48 -77 1036 1170" aria-label="Your position in the apartment"></svg
+            ><i data-i="Map"></i>
+          </button>
+          <div id="joystick" role="group" aria-label="Drag to walk">
+            <i data-i="ChevronUp"></i><i data-i="ChevronRight"></i><i data-i="ChevronDown"></i
+            ><i data-i="ChevronLeft"></i>
+            <div id="stick"></div>
+          </div>
+          <div id="walkHelp">
+            <span><strong>W A S D</strong> Move</span><span>Drag to look</span
+            ><span>Click floor to walk</span>
+          </div>
+          <div class="walker-actions">
+            <button class="float" id="pace" data-cmd="pace" title="Change walking speed">1.5×</button>
+            <button class="icon float" data-cmd="recenter" aria-label="Reset position">
+              <i data-i="LocateFixed"></i>
+            </button>
+            <button class="icon float" data-cmd="help" aria-label="Walking controls">
+              <i data-i="CircleHelp"></i>
+            </button>
+          </div>
+        </div>
+        <div id="toast" role="status"></div>
+        <div id="waiting" role="status">
+          <i data-i="Box"></i><strong>Opening the home…</strong
+          ><button class="primary" data-cmd="retry" hidden>Try again</button>
+        </div>
+        <button id="retry" data-cmd="retry" hidden>Offline · Retry</button>
+      </section>
+    </main>
+    <dialog aria-labelledby="modalTitle">
+      <div class="bar">
+        <h2 id="modalTitle"></h2>
+        <button data-cmd="close" class="icon" aria-label="Close"><i data-i="X"></i></button>
+      </div>
+      <div class="content"></div>
+    </dialog>
+    <!--JS-->
+  </body>
+</html>

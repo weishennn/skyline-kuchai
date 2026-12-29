@@ -9,15 +9,20 @@ export function familyConnection(location, previous = null) {
   if (here.searchParams.has('project') || here.searchParams.has('preview')) return null
   const local = here.origin === 'http://127.0.0.1:4173'
   const published = here.origin + here.pathname.replace(/index\.html$/, '') === familyHome
-  const endpoint = (local ? 'http://127.0.0.1:8791' : site) + '/api/sync'
+  // Build from a fixed origin so a guest link never inherits an invitation,
+  // session, room query or fragment from the editor's address.
+  const server = local ? 'http://127.0.0.1:8791' : site
+  const endpoint = server + '/api/sync'
+  const viewURL = server + '/view.html'
+  if (here.pathname === '/view.html' || here.pathname === '/view') return null
   if (published || local) {
-    return { url: local ? here.origin + '/' : familyHome, endpoint }
+    return { url: local ? here.origin + '/' : familyHome, endpoint, viewURL }
   }
   // Older links to the alternate host still use their original invitation.
   if (here.origin !== site) return null
   const key = new URLSearchParams(here.hash.slice(1)).get('family') || previous
   if (!isFamilyId(key)) return null
-  return { key, url: familyHome, endpoint }
+  return { key, url: familyHome, endpoint, viewURL }
 }
 
 export const isFamilyId = (key) =>
