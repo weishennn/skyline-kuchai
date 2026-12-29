@@ -1,4 +1,5 @@
-import { studies, studyItems, studyShopping } from './middle.js'
+import { studies, studyItems, studyShopping, chairBedGap } from './middle.js'
+import { lengthLabel } from './units.js'
 import { rooms } from './plan.js'
 
 // Use the same cm coordinates as the editable scene. The door arc shows
@@ -37,13 +38,23 @@ function floor(id) {
   </svg>`
 }
 
-export function studyPanel(id, preview, canApply) {
+export function studyPanel(id, preview, canApply, items = []) {
   const chosen = studies[id]
+  const gap = chairBedGap(items)
+  const comparison =
+    gap === null
+      ? ''
+      : '<div class="study-live">' +
+        (preview ? '当前试摆' : '当前布局') +
+        ' · 椅脚后缘到床 <b>' +
+        lengthLabel(gap) +
+        '</b></div>'
   const tabs = Object.entries(studies)
     .map(([key, opt]) => `<button data-a="ideas:${key}" aria-pressed="${key === id}">${opt.tab}</button>`)
     .join('')
   return `<section class="study" lang="zh-Hans">
     <div class="study-tabs">${tabs}</div>
+    ${comparison}
     <div class="study-preview">
       ${floor(id)}
       <div class="study-story">

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitStudy, studyItems, studyShopping } from '../src/middle.js'
+import { fitStudy, studyItems, studyShopping, chairBedGap } from '../src/middle.js'
 import { familyConnection, familyPlan } from '../src/cloud.js'
 import { studyPanel } from '../src/middle-panel.js'
 import { bounds, box, make, problems } from '../src/plan.js'
@@ -13,6 +13,7 @@ test('Queen prices, product variants and previews match each bedroom option', ()
   for (const [id, amount] of Object.entries({
     back: '2,297',
     window: '2,832',
+    right: '2,832',
     work: '3,402',
     tall: '4,463',
   })) {
@@ -27,6 +28,12 @@ test('Queen prices, product variants and previews match each bedroom option', ()
   }
 })
 const positions = {
+  right: [
+    [107, 126, 259, 316],
+    [98, 3, 258, 63],
+    [157, 80],
+    [1, 63, 56, 180],
+  ],
   work: [
     [2, 6, 192, 158],
     [198, 96, 258, 256],
@@ -90,7 +97,7 @@ for (const [id, expected] of Object.entries(positions)) {
       chair = byKey('duov3'),
       wardrobe = byKey('slim')
     assert.deepEqual([desk.w, desk.d], [160, 60])
-    assert.equal(wardrobe.r, { work: 180, window: 270, back: 0, tall: 0 }[id])
+    assert.equal(wardrobe.r, { work: 180, window: 270, right: 90, back: 0, tall: 0 }[id])
     assert.deepEqual(
       [footprint(bed), footprint(desk), [chair.x - left, chair.z - top], footprint(wardrobe)],
       expected,
@@ -108,13 +115,21 @@ for (const [id, expected] of Object.entries(positions)) {
             [125, 233],
           ]
         : [
-            [52, 200],
-            [80, 200],
+            [52, 205],
+            [80, 205],
           ],
     )
   })
 }
 
+test('Chair clearance accounts for occupied space and the direction of retreat', () => {
+  const items = studyItems('right')
+  assert.equal(chairBedGap(items), 13.3)
+  items[2].z += 13.25
+  assert.equal(chairBedGap(items), 0)
+  assert.equal(chairBedGap(studyItems('work')), null)
+  assert.equal(chairBedGap(studyItems('window')), null)
+})
 test('Bedroom 2 · work allows the chair to roll out without crossing a bed or cabinet corner', () => {
   const items = studyItems('work')
   const chair = items.find((i) => i.key === 'duov3')

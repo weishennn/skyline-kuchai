@@ -1,3 +1,12 @@
+.study-live {
+  font-size: 12px;
+  color: #645546;
+  padding: 12px 0 0;
+  text-align: center;
+}
+.study-live b {
+  color: #9c4928;
+}
 #dialog:has(.study) {
   width: min(758px, 94vw);
   scrollbar-gutter: stable;

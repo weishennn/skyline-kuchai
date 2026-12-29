@@ -108,7 +108,7 @@ import { familyPlan, rebaseStack } from './cloud.js'
 import { deskAt, drawerTrial, comparePanel, deskBedGap } from './desks.js'
 import { feet, metric, imperial, lengthLabel, sizeLabel } from './units.js'
 import { dimensionOverlay } from './dimensions.js'
-import { studies, studyItems, fitStudy } from './middle.js'
+import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
 import { measurementList, bindMeasurementSearch } from './measurements.js'
 const iconset = {
@@ -672,6 +672,7 @@ function roomNotes(room) {
     (deskPreview || state.items.find((i) => i.room === room && !i.hidden && deskChoices[i.key]))
   if (desk) {
     const gap = deskBedGap(desk, state.items)
+    const behind = chairBedGap(state.items.map(previewItem))
     return (
       '<div class="unplaced"><b>' +
       (gap !== null ? lengthLabel(gap) + ' from desk to bed' : esc(desk.name)) +
@@ -679,7 +680,9 @@ function roomNotes(room) {
       sizeLabel([desk.w, desk.d]) +
       ' · ' +
       esc(desk.detail) +
-      '. The desk-to-bed measurement excludes the chair and open drawers.</div>'
+      '. The desk-to-bed measurement excludes the chair and open drawers.' +
+      (behind === null ? '' : '<b style="margin-top:6px">椅脚后缘到床 · ' + lengthLabel(behind) + '</b>') +
+      '</div>'
     )
   }
   if (state.layout === 'malm165' && room === 'second')
@@ -1592,7 +1595,7 @@ function action(value, el) {
       studySelection = id
       showDialog(
         '中房方案 · 260 × 320 cm',
-        studyPanel(id, studyPreview, !!family && !!fitStudy(state.items, id)),
+        studyPanel(id, studyPreview, !!family && !!fitStudy(state.items, id), state.items),
       )
       return
     case 'confirmStudy':

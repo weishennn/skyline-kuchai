@@ -1,4 +1,4 @@
-import { make, rooms, problems, deskChoices, duoListing } from './plan.js'
+import { make, rooms, problems, deskChoices, duoListing, box, round } from './plan.js'
 
 // Locations below are from the finished window / left wall corner, cm.
 // All four arrangements also leave the last two centimetres of floor clear
@@ -84,13 +84,22 @@ export const studies = {
     check: '桌前 49 cm 小于椅脚 65.5 cm，椅子要保持部分收在桌下。桌腿可能挡住侧移，建议先试坐。',
   },
   window: {
-    tab: '沿用朝向',
+    tab: '左桌',
     title: '保留你的窗边桌和右下床',
     mattress: foam,
     metric: ['63 cm', '桌前到床尾'],
     note: '换带脚短床架，椅子中心距左墙 62 cm，可沿床侧后退。右上柜靠桌的一半只有 43 cm，建议推拉门。',
     check:
       '柜侧离窗约 5 cm、离床尾 4 cm，右侧窗扇和窗帘可能受阻。先量窗把手、开启方向及窗帘厚度。取衣前要移动椅子。',
+  },
+  right: {
+    tab: '右桌',
+    title: '桌靠右窗，左墙挂衣',
+    mattress: foam,
+    metric: ['51 cm', '柜前最窄处至床侧'],
+    note: '保留右窗书桌和靠门的床。床架改用 152 × 190 cm。把左墙衣柜往门口移，柜子从距窗墙 63 cm 处开始。常穿的衣服放在靠窗半边，拿取空间较大。',
+    check:
+      '柜前靠床的一段只有 51 cm，优先推拉门。椅子收在桌下时后缘离床约 13 cm，后退量有限。常用电脑建议比较「推荐」。',
   },
   work: {
     tab: '推荐',
@@ -113,10 +122,16 @@ export const studies = {
 export function studyItems(id) {
   if (!Object.hasOwn(studies, id)) throw Error('Unknown bedroom option')
   const [x, z] = rooms.second[2][0]
-  const [name, , info, url, w, d, h] = wardrobes[id]
-  const sliding = id === 'work' || id === 'window'
-  const mattress = id === 'window' ? 13 : id === 'tall' ? 24.13 : 20
+  const [name, , info, url, w, d, h] = wardrobes[id === 'right' ? 'window' : id]
+  const sliding = id === 'work' || id === 'window' || id === 'right'
+  const mattress = studies[id].mattress === foam ? 13 : id === 'tall' ? 24.13 : 20
   const positions = {
+    right: [
+      [183, 221, 180],
+      [178, 33, 0],
+      [157, 80, 180],
+      [28.5, 121.5, 90],
+    ],
     work: [
       [97, 82, 90],
       [228, 176, 270],
@@ -189,6 +204,25 @@ export function studyItems(id) {
   ]
 }
 
+// A bed beside the chair does not obstruct a straight roll backwards.
+export function chairBedGap(items) {
+  const list = items.filter((i) => i.room === 'second' && !i.hidden)
+  const chairs = list.filter((i) => i.form === 'chair')
+  if (chairs.length !== 1) return null
+  const c = chairs[0],
+    a = box(c),
+    k = c.r % 180 ? 0 : 1
+  let gap = Infinity
+  for (const target of list) {
+    if (target.form !== 'bed') continue
+    const b = box(target)
+    if (Math.min(a[3 - k], b[3 - k]) - Math.max(a[1 - k], b[1 - k]) < 0.01) continue
+    const distance = c.r >= 180 ? b[k] - a[k + 2] : a[k] - b[k + 2]
+    if (distance >= -0.01) gap = Math.min(gap, Math.max(0, distance))
+  }
+  return Number.isFinite(gap) ? round(gap) : null
+}
+
 // Update only the four matching pieces. Never remove extra family furniture,
 // overwrite a second desk, undo a stored item or touch other rooms.
 export function fitStudy(items, id) {
@@ -217,7 +251,13 @@ const link = ([name, price, desc, url]) =>
   '</strong></a>'
 
 export function studyShopping(id) {
-  const items = [id === 'back' ? freya : base, studies[id].mattress, wardrobes[id], desk, chair]
+  const items = [
+    id === 'back' ? freya : base,
+    studies[id].mattress,
+    wardrobes[id === 'right' ? 'window' : id],
+    desk,
+    chair,
+  ]
   const total = items.reduce((sum, p) => sum + p[1], 0)
   return (
     '<div class="buy-heading"><b>马来西亚购买清单</b><strong>约 RM ' +
