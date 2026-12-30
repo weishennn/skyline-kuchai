@@ -55,7 +55,7 @@ export function studyPanel(id, preview, canApply, items = [], editing = true) {
   return `<section class="study" lang="zh-Hans">
     <div class="study-tabs">${tabs}</div>
     ${comparison}
-    <div class="study-choices"><button data-a="products:mattress.second.calista">RM1,000 内 · 比较双抽屉床和床垫 →</button><button data-a="products:mattress.second.customlift">试配上掀床</button></div>
+    <div class="study-choices"><button data-a="products:wardrobe.second">衣柜 · 120 cm 宽，50 cm 深起 →</button><button data-a="products:mattress.second.calista">RM1,000 内 · 比较双抽屉床和床垫 →</button><button data-a="products:mattress.second.customlift">试配上掀床</button></div>
     <div class="study-preview">
       ${floor(id)}
       <div class="study-story">

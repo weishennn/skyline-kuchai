@@ -121,6 +121,8 @@ import {
 import { padProduct } from './mattress-products.js'
 import { padSummary } from './mattress-panel.js'
 import { departments, market, selection, previewBar } from './shopping-ui.js'
+import { wardrobeId } from './wardrobe-panel.js'
+import { wardrobeSpace, closetBed } from './wardrobe.js'
 import { createAccess } from './access.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
@@ -505,6 +507,7 @@ function changeRoom(room) {
     state.overhead =
       !shoppingTrial.mattress &&
       !shoppingTrial.trials[0]?.product.storage &&
+      !shoppingTrial.trials[0]?.product.closet &&
       !['living', 'yard', 'kitchen'].includes(room)
   state.room = room
   state.selected = null
@@ -954,6 +957,10 @@ function detail(i) {
         esc(padProduct(i).url) +
         '">床垫链接 ↗</a></div>'
       : '') +
+    (i.form === 'wardrobe' && Object.hasOwn(bedrooms, i.room)
+      ? primary('products:wardrobe.' + i.room, 'Layers', '120 cm 衣柜 · 选购和试摆', true) +
+        (!i.hidden ? '<div class="note">' + esc(wardrobeSpace(i, state.items).summary) + '</div>' : '')
+      : '') +
     (deskChoices[i.key] && !i.hidden ? primary('compareDesk:' + i.id, 'Layers', 'Compare desks', true) : '') +
     (i.key === 'duov3'
       ? '<div class="note">Duo V3 Black · RM399 before shipping. Modelled at the lowest setting. <a target="_blank" rel="noreferrer" href="https://ttracing.my/products/ttracing-duo-v3-gaming-chair?variant=7196603121726">View on TTRacing ↗</a></div>'
@@ -1147,7 +1154,7 @@ function library(tab = 0) {
   <div class="shelf-actions">
     <button data-a="products:${state.room}">${icon('Link2')} 商品选购</button>
     <button data-a="custom">${icon('SquarePen')} 链接 / 自定尺寸</button>
-  </div><p>单独添加到 ${esc(roomName(state.room))}，保留原有家具。可在下一步更换房间。</p>
+  </div>${Object.hasOwn(bedrooms, state.room) || state.room === 'all' ? '<button class="closet-entry" data-a="products:wardrobe"><b>120 cm 推拉衣柜</b>看款式、价格和试摆 →</button>' : ''}<p>单独添加到 ${esc(roomName(state.room))}，保留原有家具。可在下一步更换房间。</p>
   <div class="grid">${sections[tab][1]
     .map((k) => {
       const i = libraryPiece(k, state.room)
@@ -1483,8 +1490,12 @@ function switchAccess(editing, discard = false) {
   if (comparing && editing) action('ideas:' + studySelection)
 }
 function showProducts(tab, scroll = 0) {
+  if (tab === 'wardrobe') tab = 'wardrobe.' + (Object.hasOwn(bedrooms, state.room) ? state.room : 'second')
   if (tab === 'mattress') tab = 'mattress.' + (Object.hasOwn(bedrooms, state.room) ? state.room : 'second')
-  shopTab = Object.hasOwn(departments, tab) || tab?.startsWith('mattress.') ? tab : 'saved'
+  shopTab =
+    Object.hasOwn(departments, tab) || tab?.startsWith('mattress.') || tab?.startsWith('wardrobe.')
+      ? tab
+      : 'saved'
   showDialog(
     'Product links · 家居选购',
     market(shopTab, state.items, access.editing, { esc, thumb: view.thumb, roomName }),
@@ -1510,11 +1521,19 @@ function tryProducts(id, revealMattress = true) {
   // Reopening a frame that is already in the room still needs a private
   // scene object for the drawer/lid toggle. Never touch the saved bed.
   const first = result.trials?.[0]
-  if (first?.unchanged && bedInfo(first.target)?.storage) {
+  if (first?.unchanged && (bedInfo(first.target)?.storage || first.product.closet)) {
     first.piece = { ...first.target }
     result.items = result.items.map((i) => (i === first.target ? first.piece : i))
   }
   shoppingTrial = { ...result, originalRoom: state.room, originalOverhead: state.overhead, choices }
+  if (first?.product.closet) {
+    first.piece.slideOpen = 0
+    const existing = closetBed(first.room, result.items)
+    if (existing) {
+      shoppingTrial.drawerBed = { ...existing }
+      shoppingTrial.items = result.items.map((i) => (i === existing ? shoppingTrial.drawerBed : i))
+    }
+  }
   changeRoom(result.room)
 }
 function finishProducts(action) {
@@ -1578,6 +1597,28 @@ function action(value, el) {
   switch (a) {
     case 'products':
       return showProducts(id)
+    case 'slideDoor': {
+      const first = shoppingTrial?.trials[0]
+      if (!first?.product.closet) return
+      const unit = first.piece
+      unit.slideOpen = unit.slideOpen === 1 ? -1 : unit.slideOpen === -1 ? 0 : 1
+      if (state.mode === '3d' && state.overhead) {
+        state.overhead = false
+        view.reset()
+      }
+      view.updateItems()
+      ui()
+      return
+    }
+    case 'closetDrawers': {
+      const bed = shoppingTrial?.drawerBed
+      if (!bed || !drawerCheck(bed, shoppingTrial.items).canOpen) return
+      bed.showStorage = !bed.showStorage
+      if (state.mode === '3d' && !state.overhead) view.reset()
+      view.updateItems()
+      ui()
+      return
+    }
     case 'liftStorage': {
       const bed = shoppingTrial?.bed || shoppingTrial?.trials[0]?.piece
       if (!view.has3d && !isDrawerBed(bed)) return toast('需要 3D 视图才能查看床箱')
@@ -2400,6 +2441,13 @@ function initialWalk() {
     view.reset()
   }
   const shop = params.get('shop')
+  if (shop === 'wardrobe') {
+    const room = Object.hasOwn(bedrooms, state.room) ? state.room : 'second'
+    shopTab = 'wardrobe.' + room
+    const id = wardrobeId(room, params.get('model'))
+    if (id) return tryProducts(id)
+    return showProducts(shopTab)
+  }
   if (shop === 'home') return action('tryProduct:home')
   if (shop === 'mattress' && Object.hasOwn(bedrooms, state.room)) {
     const frame = params.get('frame') || 'current'

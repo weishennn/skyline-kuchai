@@ -21,8 +21,12 @@ const retailers = new Set([
   'harveynorman.com.my',
   'ezbeli.com.my',
   'themrenovation.my',
+  'kitchenz.com.my',
+  'td-furniture.com',
+  'comohome.com.my',
 ])
 const shopHosts = new Set([
+  'store1059.store.link',
   'my.shp.ee',
   'shope.ee',
   's.shopee.com.my',

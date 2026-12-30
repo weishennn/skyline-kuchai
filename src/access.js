@@ -43,6 +43,8 @@ const viewing = new Set([
   'backProducts',
   'bedding',
   'liftStorage',
+  'slideDoor',
+  'closetDrawers',
 ])
 export function createAccess(state, initialDimensions) {
   let editing = false

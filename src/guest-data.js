@@ -33,7 +33,11 @@ function piece(raw, index) {
     (key === 'washer' && (detail === 'Dryer' || detail === 'Washer dryer')) ||
     (key === 'custom' && detail === 'Split AC · indoor unit') ||
     (key === 'sofa' && detail === 'Two-seat sofa') ||
-    (key === 'slim' && detail === 'Hinged')
+    (key === 'slim' &&
+      (detail === 'Hinged' ||
+        /^Sliding · (?:Handle|Plain|Line|Half mirror|Full mirror|Double rail|Twin mirror|Black frame)$/.test(
+          detail,
+        )))
   )
     item.detail = detail
   return item

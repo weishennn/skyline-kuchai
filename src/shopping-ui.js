@@ -4,12 +4,14 @@ import { imperial } from './units.js'
 import { mattressPanel, savedPad, mattressStrip, liftButton } from './mattress-panel.js'
 import { bedrooms } from './bed-pairing.js'
 import { padProduct } from './mattress-products.js'
+import { wardrobePanel, wardrobeStrip } from './wardrobe-panel.js'
 
 export const departments = {
   saved: '已存链接',
   master: '大房',
   second: '中房',
   third: '小房',
+  wardrobe: '衣柜',
   living: '客厅',
   kitchen: '冰箱',
   yard: '洗烘',
@@ -27,15 +29,17 @@ export function selection(id) {
 
 export function market(channel, items, editing, { esc, thumb, roomName }) {
   const [tab, room, source] = channel.split('.')
+  const closetRoom = Object.hasOwn(bedrooms, room) ? room : Object.hasOwn(bedrooms, tab) ? tab : 'second'
   const link = (url, title) =>
     `<a href="${esc(url)}" rel="noopener noreferrer" target="_blank">${esc(title)} ↗</a>`
   const saved = items.filter((i) => listingUrl(i))
   const savedPads = items.filter((i) => padProduct(i))
-  const padTab = Object.hasOwn(bedrooms, tab) ? 'mattress.' + tab : 'mattress'
+  const padTab = Object.hasOwn(bedrooms, tab) || tab === 'wardrobe' ? 'mattress.' + closetRoom : 'mattress'
+  const closetTab = Object.hasOwn(bedrooms, tab) || tab === 'mattress' ? 'wardrobe.' + closetRoom : 'wardrobe'
   const menus = Object.entries(departments)
     .map(
       ([room, label]) =>
-        `<button data-a="products:${room === 'mattress' ? padTab : room}" aria-pressed="${tab === room}">${label}${room === 'saved' ? ' · ' + (saved.length + savedPads.length) : ''}</button>`,
+        `<button data-a="products:${room === 'mattress' ? padTab : room === 'wardrobe' ? closetTab : room}" aria-pressed="${tab === room}">${label}${room === 'saved' ? ' · ' + (saved.length + savedPads.length) : ''}</button>`,
     )
     .join('')
   const card = (i, p, t) => {
@@ -46,13 +50,13 @@ export function market(channel, items, editing, { esc, thumb, roomName }) {
       ? p.kind
       : (departments[i.room] || roomName(i.room)) + (i.parked ? ' · Storage' : i.hidden ? ' · 已隐藏' : '')
     const promo = p?.until && priceOf(p) !== p.regular
-    const id = t ? tab + '-' + products.indexOf(p) : ''
+    const id = t ? i.room + '-' + products.indexOf(p) : ''
     const message = t && (t.reason || t.warning || t.note || (t.target ? '可替换原位' : '可放入'))
     return `<article class="offer">
       <div class="offer-info">
         ${image ? `<img src="${image}" alt="" width="87" height="87">` : ''}
         <div><small>${esc(category)} · ${esc(p?.model || new URL(url).hostname.replace(/^www\./, ''))}</small>
-        <h4>${esc(i.name)}</h4><strong>${price(p)}</strong>
+        <h4>${esc(i.name)}</h4><strong>${price(p)}</strong>${p?.installed ? '<span class="included-shipping">西马包送装</span>' : ''}
         <div class="offer-size">${size.join(' × ')} cm<br>${imperial(size)}</div></div>
       </div>
       ${
@@ -71,8 +75,17 @@ export function market(channel, items, editing, { esc, thumb, roomName }) {
       }</div>
     </article>`
   }
+  const renderClosets = (list) =>
+    [...list]
+      .sort((a, b) => priceOf(a) - priceOf(b))
+      .map((p) => {
+        const trial = previewProduct(p, closetRoom, items)
+        return card(trial.piece, p, trial)
+      })
+      .join('')
   const grouped = new Map()
   for (const p of products.filter((p) => p.rooms.includes(tab))) {
+    if (p.closet) continue
     if (!grouped.has(p.kind)) grouped.set(p.kind, [])
     grouped.get(p.kind).push(p)
   }
@@ -102,7 +115,8 @@ export function market(channel, items, editing, { esc, thumb, roomName }) {
         : ''
     }
     ${banner}
-    ${tab === 'mattress' ? mattressPanel(items, room, source, { esc, thumb, link }) : tab !== 'saved' ? `<p>按宽 × 深 × 高显示，按当前摆位试算。试摆不会保存，应用时会把原件移入 Storage。${tab === 'master' ? '双桌或双椅只试换左边一件。' : ''}</p>` : ''}
+    ${tab === 'wardrobe' ? wardrobePanel(closetRoom, source, renderClosets) : tab === 'mattress' ? mattressPanel(items, room, source, { esc, thumb, link }) : tab !== 'saved' ? `<p>按宽 × 深 × 高显示，按当前摆位试算。试摆不会保存，应用时会把原件移入 Storage。${tab === 'master' ? '双桌或双椅只试换左边一件。' : ''}</p>` : ''}
+    ${grouped.has('衣柜') ? `<button class="closet-entry" data-a="products:wardrobe.${tab}"><b>推拉衣柜 · 宽 120 cm</b><span>深 50–56.9 cm · RM450 起 →</span></button>` : ''}
     ${grouped.has('床架') ? `<div class="pad-entry"><span>床架单价不含床垫</span>${tab === 'second' ? '<button data-a="products:mattress.second.calista">RM1,000 内 · 双抽屉床 + 床垫</button>' : ''}<button data-a="products:${padTab}">为现有床架选床垫 →</button></div>` : ''}
     ${sections}
     <p class="shop-note">马来西亚参考价 · 2026-12-29 · 除另标含运估价外，均未含运费及安装。起价可能对应其他规格，请在商品页核对所选款式、库存和结账价。3D 外观为示意，购买前请实测净空、柜门、通风及水电位置。</p>
@@ -111,6 +125,7 @@ export function market(channel, items, editing, { esc, thumb, roomName }) {
 export function previewBar(trial, editing, esc, room) {
   if (trial.mattress) return mattressStrip(trial, editing, esc)
   const first = trial.trials[0]
+  if (first.product.closet) return wardrobeStrip(trial, editing, esc, price)
   const multiple = trial.trials.length > 1
   const clearance = trial.trials.find((t) => t.room === room && (t.warning || t.note))
   const title = multiple

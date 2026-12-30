@@ -309,7 +309,67 @@ export function shade(p, x, y, z, w, d, alpha = 0.55) {
 const ink = '#222226',
   steel = '#9ba1a0',
   white = '#faf8f1'
+// All dimensions here use the standard 200 x 66 x 236.4 wardrobe reference
+// envelope. The furniture group scales each axis to the actual listing.
+export function slidingWardrobe(p, item) {
+  const style = item.detail.slice('Sliding · '.length)
+  const timber = mat(item.color, 'wood')
+  const trim = style === 'Black frame' ? '#262729' : '#756e62'
+  const inside = '#d8cabb'
+  const panel = (c, x, y, z, w, h, d, r = 0.32) => block(p, c, x, y, z, w, h, d, r)
+  panel('#665648', 0, 4, -2, 191, 8, 58)
+  panel('#a69986', 0, 120, -32.2, 198, 226, 1.6)
+  for (const edge of [-98.5, 98.5]) panel(timber, edge, 121.7, 0, 3, 229.4, 66)
+  for (const h of [8.5, 234.9]) panel(timber, 0, h, 0, 199, 3, 66)
+  panel(inside, 0, 120, -4, 3, 221, 53)
+  for (const h of [11, 232]) panel(trim, 0, h, 28, 194, 1.5, 10)
+  if (item.slideOpen) {
+    const twin = ['Double rail', 'Black frame'].includes(style)
+    const shelf = (x, y) => panel(inside, x, y, -4, 95, 2, 53)
+    for (const x of [-49, 49]) {
+      shelf(x, 194)
+      if (x < 0 || twin) {
+        panel('#7c7770', x, 180, -3, 95, 2.2, 2.2)
+        const palette = ['#617579', '#b79578', '#ddd8cc', '#73795f', '#383a41']
+        for (let n = 0; n < 5; n++) {
+          const a = x - 30 + n * 15
+          panel('#827360', a, 175, -3, 1.4, 11, 1.4)
+          panel(palette[(n + (x < 0 ? 0 : 1)) % 5], a, 124 - n * 2, -3, 11, 88 + n * 4, 43, 3)
+          panel('#ded3bb', a, 164, -3, 10, 3, 41, 1)
+        }
+        shelf(x, 57)
+        if (!twin) {
+          panel(timber, x, 32, 19, 91, 39, 3)
+          panel(trim, x, 41, 21, 19, 2.2, 1.4)
+        }
+      } else {
+        for (const y of [51, 96, 141]) {
+          shelf(x, y)
+          for (let k = 0; k < 3; k++)
+            panel(['#97857a', '#d3c2a8', '#98a59d'][k], x, y + 6 + k * 8, -1, 62, 8, 37, 2.5)
+        }
+      }
+    }
+  }
+  for (const side of [-1, 1]) {
+    const x = 47 * (item.slideOpen || side),
+      z = side === 1 ? 31 : 26.5
+    const mirrored =
+      style === 'Full mirror' || style === 'Twin mirror' || (style === 'Half mirror' && side === 1)
+    panel(timber, x, 121.5, z, 100, 218, 2.2)
+    for (const j of [-1, 1]) panel(trim, x + j * 48.4, 121.5, z + 1.25, 2.2, 217, 0.95)
+    if (mirrored) {
+      panel('#9fadb0', x, 121.5, z + 1.26, 93, 213, 0.25)
+      panel('#c7d4d3', x, 151, z + 1.44, 92, 94, 0.1)
+      panel('#bac5c5', x, 61, z + 1.45, 92, 65, 0.11)
+      panel('#e6ece7', x - 27, 151, z + 1.55, 2.4, 93, 0.08)
+    }
+    if (style === 'Line') for (const y of [68, 121, 174]) panel('#847665', x, y, z + 1.4, 96, 1.2, 0.3)
+    if (style === 'Handle') panel('#484948', x + side * 34, 115, z + 1.54, 3, 39, 0.92)
+  }
+}
 function wardrobe(p, c, slim, item) {
+  if (item.key === 'slim' && item.detail?.startsWith('Sliding · ')) return slidingWardrobe(p, item)
   if (item.detail?.startsWith('Hinged')) {
     const panel = mat(c, 'wood')
     block(p, '#93877a', 0, 5, 0, 188, 10, 58)

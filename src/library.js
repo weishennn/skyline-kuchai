@@ -35,11 +35,14 @@ const models = {
 }
 export const sections = [
   ['常用', 'ac sofa loveseat tv tvunit fridge washer dryer combo drawerbed liftbed table diningchair'],
-  ['卧室', 'drawerbed liftbed queen single malm165 malm slim slimpax pax46 pax vanity stool'],
+  [
+    '卧室',
+    'drawerbed liftbed queen single malm165 malm slide55 slide60 slide50 slim slimpax pax46 pax vanity stool',
+  ],
   ['办公', 'cfdrawer magnus desk arise160 arise140 anker160 regular small duov3 office'],
   ['客餐厅', 'sofa loveseat tv tvunit table diningchair cabinet plant'],
   ['家电', 'ac fridge washer dryer combo tv hood hob'],
-  ['收纳', 'cabinet slim slimpax pax46 pax showcase collectors pegboard tvunit'],
+  ['收纳', 'slide55 slide60 slide50 cabinet slim slimpax pax46 pax showcase collectors pegboard tvunit'],
   ['厨卫', 'base sink hob hood glass toilet basin shower spray roll'],
 ].map(([name, keys]) => [name, keys.split(' ')])
 export const choices = [...new Set(sections.flatMap(([, keys]) => keys))]
@@ -55,7 +58,7 @@ export function libraryPiece(id, room, patch = {}) {
             ? 'kitchen'
             : sections[6][1].includes(id)
               ? 'bath'
-              : id === 'liftbed' || id === 'drawerbed'
+              : id === 'liftbed' || id === 'drawerbed' || id.startsWith('slide')
                 ? 'second'
                 : 'master'
     if (['table', 'diningchair'].includes(id)) room = 'dining'
@@ -63,6 +66,18 @@ export function libraryPiece(id, room, patch = {}) {
   if (id === 'drawerbed') {
     const frame = products.find((p) => p.frame === 'calista')
     return { ...sample(frame, room), ...patch }
+  }
+  if (id.startsWith('slide')) {
+    const d = Number(id.slice(5))
+    return make('slim', room, 0, 0, 0, {
+      name: '120 × ' + d + ' · 推拉衣柜',
+      detail: 'Sliding · Plain',
+      w: 120,
+      d,
+      h: 200,
+      color: d === 55 ? '#f3f0e8' : d === 60 ? '#c9a27b' : '#654839',
+      ...patch,
+    })
   }
   const [key, defaults] = models[id] || [id, {}]
   return make(key, room, 0, 0, 0, {

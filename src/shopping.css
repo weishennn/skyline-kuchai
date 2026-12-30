@@ -1,3 +1,48 @@
+.market .closet-entry,
+.shelf .closet-entry {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  background: #edece3;
+  color: #55482f;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 9px 0;
+  white-space: normal;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.included-shipping {
+  display: inline-block;
+  color: #2c5f4a;
+  background: #eaf4ed;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 5px;
+  margin-left: 7px;
+}
+.closet-heading,
+.closet-depths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0;
+}
+.market .closet-heading h3 {
+  margin: 0;
+}
+.market .closet-depths {
+  justify-content: flex-start;
+}
+.market .closet-depths button {
+  font-size: 12px;
+  padding: 0 9px;
+}
 .product-browser {
   padding: 0 12px;
   height: 44px;
@@ -255,13 +300,49 @@
   }
   .market .departments {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     padding: 7px 0;
   }
   .market .departments button {
     font-size: 12px;
     padding: 0 7px;
     min-height: 35px;
+  }
+  .market .closet-depths button {
+    padding: 0 7px;
+    min-height: 34px;
+  }
+  .market .closet-depths {
+    gap: 4px;
+  }
+  #shop-preview .closet-actions {
+    width: 100%;
+    justify-content: center;
+    gap: 4px;
+  }
+  #shop-preview .closet-actions button {
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  #shop-preview:has(.closet-info) {
+    width: 96%;
+    max-width: 96%;
+    padding: 9px 5px;
+  }
+  .closet-info small {
+    font-size: 11px;
+  }
+  .shopping-preview:has(.closet-info):not(.walking) #stage {
+    bottom: calc(158px + env(safe-area-inset-bottom));
+  }
+  .shopping-preview:has(.closet-info) :is(.tools, .zoom) {
+    bottom: calc(166px + env(safe-area-inset-bottom));
+  }
+  @media (max-width: 360px) {
+    #shop-preview .closet-actions button {
+      font-size: 11px;
+      padding: 0 4px;
+    }
   }
   .offer-grid {
     grid-template-columns: 1fr;

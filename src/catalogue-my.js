@@ -1,4 +1,5 @@
 import { deskChoices, duoListing } from './plan.js'
+import { addWardrobes } from './wardrobe-products.js'
 
 // Price snapshots in MYR. The same retailer URLs are used for the source links
 // shown beside each price and for the piece after an explicit edit.
@@ -446,6 +447,7 @@ appliance(
   '洗 10 kg，烘 7 kg。单机节省占地。',
   '#e9e9e6',
 )
+addWardrobes(add,bedrooms)
 export const products = rows
 export function priceOf(p, day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)) {
   return p.until && day > p.until ? p.regular : p.price

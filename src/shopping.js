@@ -2,6 +2,7 @@ import { deskChoices, make, modelKey, box, fitInside, size, round, rects } from 
 import { violation, supportedScreen, masterGap } from './placement.js'
 import { products } from './catalogue-my.js'
 import { preferredDrawers, divanSpec, drawerDetail, drawerNotice } from './drawer-bed.js'
+import { wardrobePose, wardrobeSpace } from './wardrobe.js'
 
 // Early saves of the specific 18 mm drawer desk dropped its numeric variant.
 // Restore only that exact base listing at its original dimensions.
@@ -20,12 +21,14 @@ export function sample(p, room) {
   const [w, d, h] = p.size
   const support = p.deck ?? h
   const foam = p.drawers ? 13 : p.frame === 'austex' ? 25 : 20
-  const detail = p.divan
-    ? divanSpec(p.drawers ? 'Drawer R' : p.storage ? 'Storage' : 'Raised', support, foam)
-    : p.hinged
-      ? 'Hinged · ' + p.name
-      : (p.kind === '烘干机' ? 'Dryer · ' : p.kind === '洗烘一体' ? 'Washer dryer · ' : '') +
-        (p.model || p.kind)
+  const detail = p.closet
+    ? 'Sliding · ' + p.style
+    : p.divan
+      ? divanSpec(p.drawers ? 'Drawer R' : p.storage ? 'Storage' : 'Raised', support, foam)
+      : p.hinged
+        ? 'Hinged · ' + p.name
+        : (p.kind === '烘干机' ? 'Dryer · ' : p.kind === '洗烘一体' ? 'Washer dryer · ' : '') +
+          (p.model || p.kind)
   return make(p.key, room, 0, 0, 0, {
     name: p.name,
     w,
@@ -121,6 +124,7 @@ export function previewProduct(p, room, items) {
     trial.note = '柜面深度余 ' + round(base.d - screen.d) + ' cm，另需核对承重'
     if (screen !== piece && violation(screen, others)) return fail('电视移动后有碰撞')
   }
+  if (p.closet) trial.windowEnd = wardrobePose(piece, target, others)
   const problem = violation(piece, others)
   if (problem && room === 'second' && p.storage && piece.r === 180) {
     const chair = others.find(
@@ -144,7 +148,12 @@ export function previewProduct(p, room, items) {
     else trial.note = drawerNotice(check)
   }
   trial.items = [...others, piece]
-  if (room === 'master' && ['wardrobe', 'bed'].includes(piece.form)) {
+  if (p.closet) {
+    const fit = wardrobeSpace(piece, trial.items)
+    trial.fit = fit
+    trial.note = (trial.windowEnd ? '左墙靠窗 · ' : '') + fit.summary
+    if (fit.issue) trial.warning = trial.note + ' · ' + fit.issue
+  } else if (room === 'master' && ['wardrobe', 'bed'].includes(piece.form)) {
     const gap = masterGap(trial.items)
     if (gap !== null) {
       trial.note = '床尾净距 ' + gap + ' cm'

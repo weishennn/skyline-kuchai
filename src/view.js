@@ -534,7 +534,16 @@ export function createView(stage, get) {
     if (get().shopping && room === 'kitchen') az = 26
     if (room === 'second' && get().items.some((i) => i.room === room && isAC(i) && !i.hidden)) az = -26
     const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
-    if (lifted) {
+    const wardrobe =
+      get().shopping &&
+      get().items.find(
+        (i) => i.room === room && !i.hidden && i.form === 'wardrobe' && i.slideOpen !== undefined,
+      )
+    if (wardrobe) {
+      az = wardrobe.r - (lifted ? 68 : 44)
+      alt = lifted ? 66 : 39
+    }
+    if (lifted && !wardrobe) {
       // Look past the wardrobe to see both drawer interiors and the chair.
       az = lifted.r + (isDrawerBed(lifted) ? drawerSign(lifted) * 151 : -41)
       alt = isDrawerBed(lifted) ? 61 : 36
@@ -817,6 +826,16 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         return draw(32, 32, under ? '<g opacity=".8" stroke-dasharray="4 2">' + seat + '</g>' : seat)
       }
       case 'wardrobe':
+        if (i.key === 'slim' && i.detail?.startsWith('Sliding · ')) {
+          let panels = wood(120, 55)
+          for (const side of [-1, 1]) {
+            const x = (i.slideOpen || side) * 28.5
+            const z = side === 1 ? 25 : 21
+            panels += rect(x, z, 60, 2.7, '#fff8e9', 0.6, ink)
+          }
+          if (i.slideOpen) panels += rect(-i.slideOpen * 29, 20, 50, 5, '#8ea590', 0.8)
+          return draw(120, 55, panels)
+        }
         if (i.detail?.startsWith('Hinged')) {
           const seam = i.w === 75 ? -40 / 3 : 0
           return draw(

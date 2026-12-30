@@ -22,6 +22,10 @@ The [view-only tour](https://skyline-kuchai-family.honedcockatoo32.chatgpt.site/
 
 ## Product links and previews
 
+[Compare 120 cm wardrobes](https://weishennn.github.io/skyline-kuchai/?room=second&shop=wardrobe) or [try the white KitchenZ 6985](https://weishennn.github.io/skyline-kuchai/?room=second&shop=wardrobe&model=6985). The **衣柜** tab has depth filters and colour-specific store links. Select **滑开柜门** to inspect each side and **拉床抽屉** to check an existing drawer bed. Interiors are illustrative. The fit check uses the full outer footprint, including the sliding tracks. Confirm internal hanging depth with the shop. Applying a different wardrobe keeps the previous one in Storage.
+
+In Edit, **Furniture → Add furniture → 卧室** and **收纳** include adjustable 120 × 50, 120 × 55 and 120 × 60 cm templates. These are planning sizes with no associated price.
+
 Use **Edit → Add furniture → 卧室 → CALISTA** to add a separate frame. Select it and choose **抽屉换边** to change the drawer side and see the available clearance. The frame alone includes a placeholder mattress until a product is chosen.
 
 [Compare Queen drawer sets under RM1,000](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress&frame=calista) or [open both drawers in the middle bedroom](https://weishennn.github.io/skyline-kuchai/?room=second&shop=mattress&frame=calista&show=drawers). Estimated Klang Valley totals include shipping and exclude assembly. The CALISTA preview models two 94 × 46 × 12 cm drawers and a recessed mattress support. A drawer that crosses the door swing appears orange in 2D. Check the internal bed dimensions, slat spacing, mattress compatibility and final delivery fees with the sellers.

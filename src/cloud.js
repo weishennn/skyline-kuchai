@@ -88,18 +88,20 @@ export function familyAPI({ key, endpoint }, send = fetch) {
 // Share the plan, never the camera, selection, draft drag or pasted tracking links.
 export function familyPlan(snapshot) {
   const plan = JSON.parse(snapshot)
-  plan.items = plan.items.map(({ id, form, url, drawerOpen, showMattress, showStorage, padSpec, ...item }) => {
-    if (!padSize(item.mattress) || !['queen', 'malm', 'malm165'].includes(item.key)) delete item.mattress
-    if (validId(id)) item.uid = id
-    const model = item.key === 'desk' ? item.model : item.key
-    if (Object.hasOwn(deskChoices, model)) {
-      item.model = model
-      item.key = 'desk'
-    }
-    const link = sharedProductUrl(url)
-    if (link) item.url = link
-    return item
-  })
+  plan.items = plan.items.map(
+    ({ id, form, url, drawerOpen, showMattress, showStorage, slideOpen, padSpec, ...item }) => {
+      if (!padSize(item.mattress) || !['queen', 'malm', 'malm165'].includes(item.key)) delete item.mattress
+      if (validId(id)) item.uid = id
+      const model = item.key === 'desk' ? item.model : item.key
+      if (Object.hasOwn(deskChoices, model)) {
+        item.model = model
+        item.key = 'desk'
+      }
+      const link = sharedProductUrl(url)
+      if (link) item.url = link
+      return item
+    },
+  )
   return plan
 }
 
