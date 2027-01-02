@@ -4,6 +4,14 @@
 
 A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The site runs from a single self-contained `index.html`. Open that file for an offline copy.
 
+## Bedroom 2
+
+Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second) with the [fitted bedroom](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated), or [stand by the window](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated&walk=second). Use **原布局** and **装修版** to switch. Changing the view never triggers a save. Bedroom 2 has a separate furniture list for each design. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
+
+The fitted room starts with the 157 × 193 cm drawer bed against the window and the AC on the left. Its wardrobe measures 91.44 × 60.96 cm. The 160 × 60 cm desk and 32 cm deep upper cabinet follow the wall next to the door. The model assumes a ceiling height of 270 cm. The head-end drawer has only 3 cm to the wardrobe. Use **试拉床尾抽屉** to check the other drawer.
+
+In [风扇和尺寸](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated&inspect=fan), adjust the fan diameter and distances from the left and window walls. The 42-inch fan centred on the room is a test object. Door tests compare the blade disc with the cabinet footprint and the full quarter-circle sweep of each upper panel, assuming overlapping elevations. They exclude handles, tolerances and installation clearances. Confirm the mounting point, actual height and manufacturer's requirements on site. See the [Alpha Malaysia fan guide](https://www.alphamalaysia.com/buying-guide-for-ceiling-fan). Door, fan and drawer previews are temporary.
+
 ## One family home
 
 The [family homepage](https://weishennn.github.io/skyline-kuchai/) opens the shared home in **View** on every visit. Drag to orbit in 3D or pan the floor plan. Choose **Edit** to move furniture, change its details, undo an edit or open version history. Switching back to View keeps the same room and the changes you saved.

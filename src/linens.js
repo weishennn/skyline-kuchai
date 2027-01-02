@@ -381,7 +381,9 @@ function drawerBed(p, i, pad, decor) {
   const across = Math.min(tray.depth, w / 2),
     span = Math.min(tray.width, Math.max(2, length - 1))
   for (const end of [-1, 1]) {
-    const offset = sign * (half - across / 2 + (i.showStorage ? across : 0))
+    const offset =
+      sign *
+      (half - across / 2 + (i.showStorage === true || (i.showStorage === 'foot' && end > 0) ? across : 0))
     const drawer = group(frame, offset, 0, (end * (span + tray.gap)) / 2)
     block(drawer, edge, 0, 2.4, 0, across - 1.8, 1.2, span - 1.8, 0.16)
     for (const side of [-1, 1])

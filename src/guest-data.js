@@ -1,5 +1,6 @@
 import { catalog, roomIds, deskChoices } from './plan.js'
 import { guestPad } from './pad-sizes.js'
+import { partOf } from './room-design.js'
 
 // The visitor never imports the editor or accepts an endpoint, key or plan
 // from the address bar. Keep arbitrary family fields out of the renderer.
@@ -31,7 +32,7 @@ function piece(raw, index) {
         detail,
       )) ||
     (key === 'washer' && (detail === 'Dryer' || detail === 'Washer dryer')) ||
-    (key === 'custom' && detail === 'Split AC · indoor unit') ||
+    (key === 'custom' && (detail === 'Split AC · indoor unit' || partOf(raw))) ||
     (key === 'sofa' && detail === 'Two-seat sofa') ||
     (key === 'slim' &&
       (detail === 'Hinged' ||
@@ -68,7 +69,17 @@ export async function readTour(previous = null, send = fetch) {
     )
       throw Error('Invalid plan')
     if (previous !== null && revision <= previous) return null
-    return { revision, layout: plan.layout, items: plan.items.map(piece) }
+    const out = { revision, layout: plan.layout, items: plan.items.map(piece) }
+    if (plan.builtins !== undefined) {
+      if (
+        !Array.isArray(plan.builtins) ||
+        plan.builtins.length > 302 ||
+        plan.builtins.some((i) => i.room !== 'second')
+      )
+        throw Error('Invalid room')
+      out.builtins = plan.builtins.map((i, n) => piece(i, n + 400))
+    }
+    return out
   } finally {
     clearTimeout(timer)
   }

@@ -110,7 +110,7 @@ const xAt = (n) => (n % cols) * spacing
 const zAt = (n) => Math.floor(n / cols) * spacing
 let baseGrid
 
-export function walkStart(room = 'all', items = [], layout = '') {
+export function walkStart(room = 'all', items = [], layout = '', builtIn = false) {
   if (!Object.hasOwn(viewpoints, room)) return null
   const staged = {
     master: studio(layout) ? [135, 450] : [80, 445],
@@ -120,11 +120,13 @@ export function walkStart(room = 'all', items = [], layout = '') {
     dining: [829, 770],
   }
   const [targetX, targetZ] =
-    furnished(layout) && staged[room]
-      ? staged[room]
-      : room === 'master' && layout === 'aisle'
-        ? [80, 445]
-        : viewpoints[room]
+    builtIn && room === 'second'
+      ? [374, 92]
+      : furnished(layout) && staged[room]
+        ? staged[room]
+        : room === 'master' && layout === 'aisle'
+          ? [80, 445]
+          : viewpoints[room]
   const pieces = furniture(items)
   if (!baseGrid) {
     baseGrid = new Uint8Array(cols * rows)

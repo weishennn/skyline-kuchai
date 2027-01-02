@@ -161,7 +161,9 @@ export function buildDoors(shell, room, walking) {
 export function updateDoors(built, s, alt) {
   for (const { root, own } of built) {
     const cut = s.overhead || s.wall === 'low' || alt >= 77
-    root.scale.y = s.mode === 'walk' || s.wall === 'high' ? 1 : cut ? 0.15 : own ? 0.48 : 0.15
+    const fittedView = s.renovated && s.room === 'second' && own
+    root.scale.y =
+      s.mode === 'walk' || s.wall === 'high' ? 1 : cut ? 0.15 : fittedView ? 1 : own ? 0.48 : 0.15
   }
 }
 

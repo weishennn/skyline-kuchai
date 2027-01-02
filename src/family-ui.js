@@ -70,6 +70,7 @@ export function connectFamily({
   dialog,
   refreshMenu,
   onStatus,
+  shareAddress = (url) => url,
 }) {
   let message,
     local = true
@@ -151,7 +152,7 @@ export function connectFamily({
     )
   }
   async function copy(viewOnly) {
-    const url = viewOnly ? connection.viewURL : connection.url
+    const url = shareAddress(viewOnly ? connection.viewURL : connection.url)
     try {
       await navigator.clipboard.writeText(url)
       toast(viewOnly ? 'View-only link copied' : 'Family link copied · Anyone with it can edit')

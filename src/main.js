@@ -124,6 +124,8 @@ import { departments, market, selection, previewBar } from './shopping-ui.js'
 import { wardrobeId } from './wardrobe-panel.js'
 import { wardrobeSpace, closetBed } from './wardrobe.js'
 import { createAccess } from './access.js'
+import { packDesign, restoreDesign, changeDesign, designURL, carpentryDefault } from './room-design.js'
+import { roomSwitch } from './room-switch.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
 import { measurementList, bindMeasurementSearch } from './measurements.js'
@@ -265,6 +267,8 @@ const layoutIds = [
   'shell',
 ]
 const state = {
+  renovated: false,
+  cabinet: carpentryDefault(),
   room: 'master',
   layout: 'malm165',
   items: defaultHome(),
@@ -313,7 +317,7 @@ const all = () => state.room === 'all'
 const here = () => state.items.filter((i) => all() || i.room === state.room)
 const selected = () => state.items.find((i) => i.id === state.selected)
 const snapshot = () =>
-  JSON.stringify({ version: 4, layout: state.layout, items: state.items, dirty: state.dirty })
+  JSON.stringify({ version: 4, layout: state.layout, ...packDesign(state), dirty: state.dirty })
 function restore(data) {
   const parsed = JSON.parse(data),
     { items, layout, version } = parsed
@@ -325,7 +329,7 @@ function restore(data) {
   )
     throw Error('Invalid file')
   const used = new Set()
-  const valid = items.map((i) => {
+  const readItem = (i) => {
     if (
       !types.includes(i.key) ||
       !roomIds.includes(i.room) ||
@@ -354,8 +358,15 @@ function restore(data) {
       parked: !!i.parked && !!i.hidden,
       gift: !!i.gift,
     })
-  })
-  state.items = safeItems(withScreens(valid, version))
+  }
+  const valid = items.map(readItem)
+  const other = parsed.builtins
+  if (
+    other !== undefined &&
+    (!Array.isArray(other) || other.length > 302 || other.some((i) => i.room !== 'second'))
+  )
+    throw Error('Invalid second bedroom')
+  restoreDesign(state, safeItems(withScreens(valid, version)), other && safeItems(other.map(readItem)))
   state.dirty = !!parsed.dirty
   state.layout = layout
   state.selected = null
@@ -410,6 +421,26 @@ const tray = createTray({ closePop })
 let step = 1
 const mover = createMover(state, view, { commit, changeTool, toast, ui })
 const tour = createTour(rendered, view, { leave: leaveWalk, toast, closePop })
+const designs = roomSwitch(state, view, {
+  blocked: () => !!(shoppingTrial || deskPreview || mover.active() || $('#edit[data-touched]')),
+  select(active) {
+    closePop()
+    const changed = active !== state.renovated
+    changeDesign(state, active)
+    if (changed) {
+      state.overhead = !active
+      undo = []
+      redo = []
+    }
+    changeRoom('second')
+  },
+  refresh() {
+    closePop()
+    changeTool('select')
+    ui()
+  },
+  toast,
+})
 let previousMode = '3d'
 function startWalk(room = state.room) {
   if (!view.has3d || state.mode === 'walk') return
@@ -678,6 +709,7 @@ function roomNotes(room) {
 function ui() {
   uiMode()
   $('#roomName').textContent = roomName(state.room)
+  designs.update()
   $('#product-count').textContent =
     state.items.filter((i) => listingUrl(i)).length + mattressCount(state.items)
   $('[data-a="undo"]').disabled = !access.editing || !undo.length
@@ -868,7 +900,7 @@ function field(k, label, n, min = 1, max = 1200) {
     '" max="' +
     max +
     '" value="' +
-    round(n) +
+    Math.round(n * 1000) / 1000 +
     '" required><span class="field-feet">' +
     feet(n) +
     ' ft</span></label>'
@@ -1049,6 +1081,7 @@ function detail(i) {
   $('#edit').onsubmit = (e) => {
     e.preventDefault()
     if (!access.editing || !validateListing(e.target.elements.url)) return
+    delete e.currentTarget.dataset.touched
     const f = new FormData(e.target),
       dest = f.get('room')
     const changed = {
@@ -1337,14 +1370,21 @@ function openPop(kind, el) {
     html =
       menu('room:all', 'Building2', 'Whole apartment', all()) +
       '<hr>' +
-      roomIds.map((id) => menu('room:' + id, 'DoorOpen', roomName(id), s.room === id)).join('')
+      roomIds
+        .map((id) =>
+          id === 'second' && !shoppingTrial && !studyPreview
+            ? menu('roomDesign:base', 'DoorOpen', 'Bedroom 2 · 原布局', s.room === id && !s.renovated) +
+              menu('roomDesign:fitted', 'Layers', 'Bedroom 2 · 装修版', s.room === id && s.renovated)
+            : menu('room:' + id, 'DoorOpen', roomName(id), s.room === id),
+        )
+        .join('')
   } else if (kind === 'save' && !access.editing) {
     html =
       (family
         ? '<div class="sub">Share with friends</div>' +
           menu('shareView', 'Eye', 'Copy view-only link') +
           '<a class="menu guest-link" target="_blank" rel="noopener noreferrer" href="' +
-          esc(connection.viewURL) +
+          esc(designURL(connection.viewURL, state.renovated)) +
           '">' +
           icon('ExternalLink') +
           'Open view-only tour</a><hr>'
@@ -1833,6 +1873,9 @@ function action(value, el) {
     case 'room':
       changeRoom(id)
       break
+    case 'roomDesign':
+      designs.choose(id === 'fitted')
+      break
     case 'info':
       sourceInfo()
       break
@@ -2262,7 +2305,12 @@ stage.addEventListener('lostpointercapture', (e) => {
 window.addEventListener('blur', clearPointers)
 window.addEventListener('orientationchange', clearPointers)
 document.addEventListener('keydown', (e) => {
-  if (state.mode === 'walk' || dialog.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName))
+  if (
+    state.mode === 'walk' ||
+    dialog.open ||
+    designs.open ||
+    ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)
+  )
     return
   const k = e.key.toLowerCase(),
     i = selected()
@@ -2430,12 +2478,18 @@ state.onDraw = (drawn) => {
 const initialRoom = params.get('room') || document.body.dataset.startRoom
 if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
 else state.room = 'all'
+if (params.get('layout') === 'renovated' && !studyPreview) {
+  changeDesign(state, true)
+  if (!initialRoom) state.room = 'second'
+  state.overhead = false
+}
 if (['bath', 'bath2', 'kitchen'].includes(state.room)) state.tab = 'gift'
 accessChrome()
 view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  if (state.renovated && state.room === 'second' && params.get('inspect') === 'fan') return designs.review()
   if (params.get('angle') === '1' && view.has3d) {
     state.overhead = false
     view.reset()
@@ -2484,6 +2538,7 @@ function initialWalk() {
 if (connection) {
   family = connectFamily({
     connection,
+    shareAddress: (base) => designURL(base, state.renovated),
     initial,
     storeKey,
     showDialog,
@@ -2505,6 +2560,7 @@ if (connection) {
       !shoppingTrial &&
       !deskPreview &&
       !$('#edit[data-touched]') &&
+      !designs.open &&
       !dialog.open &&
       state.mode !== 'walk',
     apply(plan, asEdit = false, { merged, replaced } = {}) {

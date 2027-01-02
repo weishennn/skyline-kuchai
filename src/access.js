@@ -45,6 +45,7 @@ const viewing = new Set([
   'liftStorage',
   'slideDoor',
   'closetDrawers',
+  'roomDesign',
 ])
 export function createAccess(state, initialDimensions) {
   let editing = false
@@ -64,9 +65,17 @@ export function createAccess(state, initialDimensions) {
       return command === 'applyProduct'
         ? editing
         : viewing.has(command) &&
-            !['products', 'tryProduct', 'ideas', 'save', 'shareView', 'settings', 'info', 'tour'].includes(
-              command,
-            )
+            ![
+              'products',
+              'tryProduct',
+              'ideas',
+              'save',
+              'shareView',
+              'settings',
+              'info',
+              'tour',
+              'roomDesign',
+            ].includes(command)
     },
     switchTo(next) {
       if (next === editing) return

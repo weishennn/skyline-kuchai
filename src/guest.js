@@ -25,6 +25,8 @@ import { createTour } from './tour.js'
 import { pinchPair, shortLandscape } from './mobile.js'
 import { dimensionOverlay } from './dimensions.js'
 import { roomIds, roomName } from './plan.js'
+import { roomSwitch } from './room-switch.js'
+import { restoreDesign, changeDesign, carpentryDefault } from './room-design.js'
 
 const $ = (q) => document.querySelector(q)
 const icons = {
@@ -61,11 +63,13 @@ const dialog = $('dialog')
 const options = new URLSearchParams(location.search)
 const start = options.get('walk') || options.get('room')
 const state = {
+  renovated: options.get('layout') === 'renovated',
+  cabinet: carpentryDefault(),
   mode: '3d',
-  room: roomIds.includes(start) ? start : 'all',
+  room: roomIds.includes(start) ? start : options.get('layout') === 'renovated' && !start ? 'second' : 'all',
   layout: 'shell',
   items: [],
-  overhead: true,
+  overhead: options.get('layout') !== 'renovated',
   dimensions: false,
   wall: 'auto',
   decor: true,
@@ -76,6 +80,16 @@ const view = createView(stage, () => state)
 const tour = createTour(state, view, { leave: () => setMode('3d'), toast, closePop: () => {} })
 const touches = new Map()
 const walking = () => state.mode === 'walk'
+const designs = roomSwitch(state, view, {
+  select(active) {
+    if (active !== state.renovated) state.overhead = !active
+    changeDesign(state, active)
+    choose('second')
+  },
+  refresh: controls,
+  blocked: () => revision === null,
+  toast,
+})
 let notice
 function toast(message) {
   clearTimeout(notice)
@@ -83,6 +97,7 @@ function toast(message) {
   notice = setTimeout(() => ($('#toast').textContent = ''), 2800)
 }
 function controls() {
+  designs.update()
   for (const button of document.querySelectorAll('[data-mode]')) {
     const mode = button.dataset.mode
     button.disabled = revision === null || (!view.has3d && mode !== '2d')
@@ -132,7 +147,11 @@ function modal(rooms) {
     ? '<div class="room-pick">' +
       ['all', ...roomIds]
         .filter((id) => !walking() || id !== 'ledge')
-        .map((id) => `<button aria-current="${current === id}" data-room="${id}">${roomName(id)}</button>`)
+        .map((id) =>
+          id === 'second' && !walking()
+            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated}" data-layout="fitted">Bedroom 2 · 装修版</button>`
+            : `<button aria-current="${current === id}" data-room="${id}">${roomName(id)}</button>`,
+        )
         .join('') +
       '</div>'
     : '<p>This tour shows the latest saved layout. Your camera and measurements stay on this device. Changes appear automatically outside Walk.</p>' +
@@ -150,6 +169,7 @@ document.addEventListener('click', (e) => {
   if (cmd === 'retry') return refresh()
   if (revision === null) return
   if (mode) return setMode(mode)
+  if (b.dataset.layout) return designs.choose(b.dataset.layout === 'fitted')
   if (room) return choose(room)
   switch (cmd) {
     case 'rooms':
@@ -250,16 +270,16 @@ state.onDraw = (s) => {
 let revision = null,
   busy = false
 async function refresh() {
-  if (busy || document.hidden || walking() || touches.size) return
+  if (busy || document.hidden || walking() || touches.size || designs.open) return
   busy = true
   try {
     const data = await readTour(revision)
     $('#retry').hidden = true
     // Avoid a changing collision map under a visitor or interrupting a drag.
-    if (!data || walking() || touches.size) return
+    if (!data || walking() || touches.size || designs.open) return
     const first = revision === null
     state.layout = data.layout
-    state.items = data.items
+    restoreDesign(state, data.items, data.builtins)
     view.updateScene()
     revision = data.revision
     if (first) {
@@ -267,6 +287,7 @@ async function refresh() {
       controls()
       $('#waiting').hidden = true
       if (!view.has3d) toast('3D unavailable on this device. Showing the floor plan.')
+      else if (state.renovated && options.get('inspect') === 'fan') designs.review()
       else if (options.has('walk')) setMode('walk')
     } else toast('Layout updated')
   } catch {

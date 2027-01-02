@@ -2,6 +2,9 @@ import { buildDoors, updateDoors, doorPlan } from './doors.js'
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
+import { partOf, drawerStudy } from './room-design.js'
+import { trialFan, joineryLights } from './joinery-3d.js'
+import { joineryPlan, fanOverlay } from './joinery-plan.js'
 import { previewItems, isAC } from './placement.js'
 import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
 import * as T from 'three'
@@ -259,7 +262,26 @@ export function createView(stage, get) {
     const shown = previewItems(s.items, s.trial).filter(
       (i) => !i.hidden && (room === 'all' || room === i.room),
     )
-    items = shown.map((i) => furniture(model, { ...i, original: catalog[i.key].slice(2, 5) }, s.decor))
+    const design = s.renovated && !s.shopping && (room === 'second' || room === 'all') ? s.cabinet : null
+    const inspect = design && s.mode !== 'walk' && !s.trial && !s.selected
+    const drawer = inspect && design.tray && drawerStudy(shown)
+    const doors = design && (!inspect || !design.opened) ? { ...design, opened: 0 } : design
+    items = shown.map((i) =>
+      furniture(
+        model,
+        {
+          ...i,
+          ...(drawer?.footOK && drawer.bed === i ? { showStorage: 'foot' } : {}),
+          original: catalog[i.key].slice(2, 5),
+        },
+        s.decor,
+        doors,
+      ),
+    )
+    if (shown.some(partOf)) {
+      joineryLights(model, shown)
+      if (design?.fan) trialFan(model, shown, design)
+    }
     if (s.mode === 'walk' && s.decor) {
       for (const g of items.filter((g) => g.userData.item.key === 'showcase').slice(0, 2)) {
         const glow = new T.PointLight(0xffc584, 1150, 125, 2)
@@ -418,6 +440,15 @@ export function createView(stage, get) {
       }
       for (const g of items) {
         const i = g.userData.item
+        if (partOf(i) === 'bridge') {
+          const front = Math.cos((az - i.r) * rad)
+          g.visible =
+            i.id === s.selected ||
+            i.id === s.trial?.item.id ||
+            s.wall === 'high' ||
+            (alt < 74 && front > 0.04 && s.wall === 'auto' && !all)
+          continue
+        }
         const unit = isAC(i)
         if ((!mounted(i) && !unit) || i.id === s.trial?.item.id) continue
         // Cut away wall-mounted furniture with its supporting wall.
@@ -452,7 +483,11 @@ export function createView(stage, get) {
     if (get().mode === '2d') {
       const [u, v] = point(x, y)
       return [...items].reverse().find((g) => {
-        if (mounted(g.userData.item) && g.userData.item.id !== get().selected) return false
+        if (
+          (mounted(g.userData.item) || partOf(g.userData.item) === 'bridge') &&
+          g.userData.item.id !== get().selected
+        )
+          return false
         const [a, b, c, d] = box(g.userData.item)
         const pad = g.userData.item.key === 'glass' ? 6 / scale : 0
         return u >= a - pad && v >= b - pad && u <= c + pad && v <= d + pad
@@ -533,6 +568,10 @@ export function createView(stage, get) {
     alt = { all: 66, living: 41, dining: 49, third: 56, second: 55, master: 49 }[room] ?? 42
     if (get().shopping && room === 'kitchen') az = 26
     if (room === 'second' && get().items.some((i) => i.room === room && isAC(i) && !i.hidden)) az = -26
+    if (room === 'second' && get().renovated && !get().shopping) {
+      az = -145
+      alt = 28
+    }
     const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
     const wardrobe =
       get().shopping &&
@@ -721,6 +760,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         )
       return `<g transform="translate(${a} ${b}) scale(${r / 22})">${out}</g>`
     }
+    if (partOf(i)) return joineryPlan(i, s.cabinet, { draw, rect, wood, oval, ink, line, shape })
     if (isAC(i))
       return draw(
         85,
@@ -878,9 +918,19 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       case 'bed': {
         const accent = { second: '#897969', third: '#726e6a' }[i.room] || '#44413f'
         let drawers = ''
-        if (i.showStorage && isDrawerBed(i)) {
+        const foot =
+          s.renovated &&
+          s.cabinet?.tray &&
+          !s.trial &&
+          !s.selected &&
+          !s.shopping &&
+          i.room === 'second' &&
+          isDrawerBed(i) &&
+          drawerStudy(s.items)?.footOK
+        if ((i.showStorage || foot) && isDrawerBed(i)) {
           const { sign, depth, trays } = drawerCheck(i, s.items)
           for (const { door, box, along } of trays) {
+            if (foot && along < 0) continue
             const x = (sign * (i.w + depth)) / 2
             const edge = door ? '#b45518' : ink
             drawers += rect(x, along, depth, box.d, door ? '#ffdcac' : '#f5f4f1', 1.6, edge)
@@ -1067,6 +1117,8 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
     if (!contained(i)) markup += rec(-i.w / 2, -i.d / 2, i.w, i.d, '#e0613233', '#cf502c', 2)
     markup += '</g>'
   }
+  if (s.renovated && !s.shopping && s.cabinet?.fan && (s.room === 'second' || s.room === 'all'))
+    markup += fanOverlay(visible, s.cabinet)
   const selected = visible.find((i) => i.id === s.selected)
   if (selected) {
     const [l, t, r, b] = box(selected)

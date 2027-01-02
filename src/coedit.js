@@ -1,4 +1,5 @@
 import { catalog, modelKey, problems, roomName } from './plan.js'
+import { fittedRoom } from './room-design.js'
 
 export const validId = (value) =>
   typeof value === 'string' &&
@@ -7,14 +8,14 @@ export const validId = (value) =>
 // Older clients omitted identifiers. Two devices reading the very same
 // revision must assign identical IDs even to two indistinguishable chairs.
 // Never match by index across different legacy revisions.
-export function identify(plan, revision = 0) {
+export function identify(plan, revision = 0, start = 0) {
   if (!Array.isArray(plan?.items)) return plan
   const seen = new Set()
   const items = plan.items.map((item, n) => {
     let uid = item.uid ?? item.id
     if (!validId(uid) || seen.has(uid)) {
       const rev = revision.toString(16).padStart(16, '0')
-      let suffix = n
+      let suffix = n + start
       do {
         uid =
           rev.slice(0, 8) +
@@ -29,7 +30,9 @@ export function identify(plan, revision = 0) {
     seen.add(uid)
     return { ...item, uid }
   })
-  return { ...plan, items }
+  const out = { ...plan, items }
+  if (Array.isArray(plan.builtins)) out.builtins = identify({ items: plan.builtins }, revision, 400).items
+  return out
 }
 
 // A position cannot be stitched together from two independent drags.
@@ -56,6 +59,8 @@ function samePiece(a, b) {
 const byUid = (plan) => new Map(plan.items.map((i) => [i.uid, i]))
 export function sameLayout(a, b) {
   if (a === b) return true
+  if ((a?.builtins || b?.builtins) && !sameLayout({ items: a?.builtins }, { items: b?.builtins }))
+    return false
   if (
     !a?.items ||
     !b?.items ||
@@ -115,6 +120,35 @@ function describeChange(item, keys) {
 // Plans here are server snapshots. No object passed in is mutated. Resolve
 // just the disputed values, including when other changes are in the same save.
 export function mergePlans(base, mine, family) {
+  // Both rooms occupy the same physical coordinates. Reconcile them separately
+  // so a bed in the other design is never reported as an obstruction.
+  if ([base, mine, family].some((p) => Array.isArray(p?.builtins))) {
+    // Two tabs can independently open the unmodified design before its
+    // first save. Use that shared starting furniture for three-way merges.
+    const baseline =
+      base?.builtins ??
+      (base?.items && mine?.builtins && family?.builtins
+        ? fittedRoom(base.items).map(({ id, form, ...item }) => ({ ...item, uid: id }))
+        : [])
+    const split = [base, mine, family].map((p) => {
+      const { builtins, ...main } = p || {}
+      return [main, { ...main, items: builtins ?? baseline }]
+    })
+    const main = mergePlans(...split.map((p) => p[0]))
+    const second = mergePlans(...split.map((p) => p[1]))
+    const link = (m, s) => ({ ...m, builtins: s.items })
+    if (main.plan && second.plan) return { plan: link(main.plan, second.plan) }
+    const issue = [main.issue, second.issue && 'Bedroom 2 · 装修版 · ' + second.issue]
+      .filter(Boolean)
+      .join('\n')
+    if ((main.plan || main.ours) && (second.plan || second.ours))
+      return {
+        issue,
+        ours: link(main.plan || main.ours, second.plan || second.ours),
+        theirs: link(main.plan || main.theirs, second.plan || second.theirs),
+      }
+    return { issue }
+  }
   const whole = { issue: 'A layout was replaced or the older version has no matching furniture IDs.' }
   if (
     ![base, mine, family].every(

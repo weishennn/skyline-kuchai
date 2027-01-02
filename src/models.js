@@ -1,6 +1,8 @@
 import { premiumFitting } from './fittings.js'
 import { refrigerator, laundry } from './appliances.js'
 import { splitAC } from './aircon.js'
+import { fittedMesh } from './joinery-3d.js'
+import { partOf, carpentryDefault } from './room-design.js'
 import { dressedBed } from './linens.js'
 import { padSize } from './pad-sizes.js'
 import { studioFurniture } from './studio.js'
@@ -776,7 +778,7 @@ const basic = {
   cabinet: [121, 37, 152],
   box: [80, 45, 80],
 }
-export function furniture(parent, i, decor = true) {
+export function furniture(parent, i, decor = true, cabinet) {
   const g = group(parent, i.x, i.y, i.z)
   g.rotation.y = (i.r * Math.PI) / 180
   g.userData.item = i
@@ -786,7 +788,9 @@ export function furniture(parent, i, decor = true) {
   const aircon = i.key === 'custom' && i.detail === 'Split AC · indoor unit'
   const [w, d, h] = aircon ? [85, 23, 29] : basic[f] || i.original || [i.w, i.d, i.h]
   p.scale.set(i.w / w, i.h / h, i.d / d)
-  const custom = studioFurniture(g, i, decor)
+  const part = partOf(i)
+  if (part) fittedMesh(g, i, cabinet || carpentryDefault(), decor)
+  const custom = part || studioFurniture(g, i, decor)
   if (custom) p.removeFromParent()
   else if (f === 'bed') dressedBed(p, { ...i, padSpec: i.padSpec || padSize(i.mattress) }, decor)
   else if (f === 'wardrobe') wardrobe(p, c, i.w <= 120, i)

@@ -22,6 +22,7 @@ const css =
     ? ['style', 'mobile-walk', 'dimensions', 'guest']
     : ['style', 'mobile', 'mobile-walk', 'measurements', 'dimensions', 'middle', 'access', 'shopping']
   )
+    .concat('room-design')
     .map((name) => read('src/' + name + '.css', 'utf8'))
     .join('\n')
 const page = read(guest ? 'src/guest.html' : 'src/page.html', 'utf8')
