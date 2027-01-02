@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cutCm, deskCutCm, entryCutCm } from './desk-corner.js'
 import { headboardMesh, headNiche } from './headboard-3d.js'
 import { group, block, mat, cyl, mesh } from './models.js'
 import { potPlant } from './styling.js'
@@ -110,32 +111,41 @@ function wardrobe(g, i, scene, decor) {
   faces(g, i, 'robe', 10, 197, w - 2, d, scene, true)
   faces(g, i, 'robe', 209, 55.7, w, d, scene)
 }
-// One shared slab shape. Local +X,+Z is the entry corner after a half turn.
-const profile = new T.Shape()
-profile.moveTo(-80, -30)
-profile.lineTo(50, -30)
-profile.lineTo(80, 0)
-profile.lineTo(80, 30)
-profile.lineTo(-80, 30)
-profile.closePath()
-const cutSlab = new T.ExtrudeGeometry(profile, { depth: 4, bevelEnabled: false }).rotateX(-Math.PI / 2)
-const coord = cutSlab.getAttribute('position'),
-  uv = cutSlab.getAttribute('uv')
-for (let v = 0; v < coord.count; v++) uv.setXY(v, coord.getX(v) / 160 + 0.5, coord.getZ(v) / 60 + 0.5)
+// Local +X,+Z is the entry corner after a half turn. Share one slab
+// geometry for each fixed cut and let the parent scale edited desks.
+function slab(cut) {
+  const profile = new T.Shape()
+  profile.moveTo(-80, -30)
+  profile.lineTo(80 - cut, -30)
+  profile.lineTo(80, cut - 30)
+  profile.lineTo(80, 30)
+  profile.lineTo(-80, 30)
+  profile.closePath()
+  const top = new T.ExtrudeGeometry(profile, { depth: 4, bevelEnabled: false }).rotateX(-Math.PI / 2)
+  const coord = top.getAttribute('position'),
+    uv = top.getAttribute('uv')
+  for (let v = 0; v < coord.count; v++) uv.setXY(v, coord.getX(v) / 160 + 0.5, coord.getZ(v) / 60 + 0.5)
+  return top
+}
+const cutSlab = slab(cutCm)
+const entrySlab = slab(entryCutCm)
 function desk(g, i, decor, angled = false) {
   g.scale.set(i.w / 160, i.h / 75, i.d / 60)
+  const cut = angled ? deskCutCm(i) : 0
+  const entry = cut === entryCutCm
   if (angled) {
-    mesh(g, cutSlab, wood(i.color), 0, 71, 0)
-    block(g, wood('#936b4f'), -15, 70.3, -4, 126, 1.4, 52, 0.2)
-    block(g, wood(i.color), 78.9, 35.5, -15, 2.2, 71, 30, 0.25)
-    block(g, outline, 64.94, 73, 14.94, 42.2, 0.38, 0.17).rotation.y = Math.PI / 4
+    mesh(g, entry ? entrySlab : cutSlab, wood(i.color), 0, 71, 0)
+    block(g, wood('#936b4f'), -cut / 2, 70.3, -4, 156 - cut, 1.4, 52, 0.2)
+    block(g, wood(i.color), 78.9, 35.5, -cut / 2, 2.2, 71, 60 - cut, 0.25)
+    block(g, outline, 79.93 - cut / 2, 73, 29.93 - cut / 2, cut * Math.SQRT2 - 0.25, 0.38, 0.17).rotation.y =
+      Math.PI / 4
   } else {
     block(g, wood(i.color), 0, 73, 0, 160, 4, 60, 0.44)
     block(g, wood('#936b4f'), 0, 70.3, -4, 158, 1.4, 52, 0.2)
     block(g, wood(i.color), 78.9, 35.5, 0, 2.2, 71, 60, 0.28)
   }
   block(g, wood('#976e50'), 0, 61, -27.6, 159, 18, 4.8, 0.3)
-  block(g, outline, angled ? -15 : 0, 73, 29.91, angled ? 129 : 157, 0.38, 0.17)
+  block(g, outline, -cut / 2, 73, 29.91, angled ? 159 - cut : 157, 0.38, 0.17)
   if (!decor) return
   // Shallow monitor base and the actual open knee space, without a pedestal.
   const work = group(g, angled ? -10 : 28, 75, 0)
@@ -149,12 +159,21 @@ function desk(g, i, decor, angled = false) {
   block(work, '#d7d0c4', -26, 1.75, 8, 5.3, 2.65, 8.2, 1.25)
   cyl(work, '#f7f0dc', 41, 5, 2, 4.1, 10, 3.57)
   cyl(work, '#584339', 41, 10.02, 2, 3.48, 0.2)
-  cyl(g, dark, 61, 75.12, -24, 2.7, 0.28)
+  cyl(g, dark, entry ? 70 : 61, 75.12, -24, 2.7, 0.28)
   greenery(g, -61, 75, -5, 0.53)
   books(g, angled ? 46 : -44, 75, -19, 6)
   for (let n = 0; n < 2; n++)
-    block(g, paper[n + 1], angled ? 50 : -39, 76.1 + n * 2.2, angled ? -1 : 9, 24, 2, 17, 0.4).rotation.y =
-      0.12
+    block(
+      g,
+      paper[n + 1],
+      angled ? 50 : -39,
+      76.1 + n * 2.2,
+      entry ? -5 : angled ? -1 : 9,
+      entry ? 18 : 24,
+      2,
+      entry ? 13 : 17,
+      0.4,
+    ).rotation.y = 0.12
 }
 function bridge(g, i, config, decor) {
   g.scale.set(i.w / 160, i.h / 115, i.d / 32)
@@ -190,8 +209,8 @@ function bridge(g, i, config, decor) {
 }
 export function fittedMesh(g, i, config, decor) {
   const part = partOf(i)
-  if (['head', 'loft', 'lowRobe'].includes(part)) headboardMesh(g, i, part, config, decor)
-  if (part === 'angled') desk(g, i, decor, true)
+  if (['head', 'loft', 'lowRobe', 'entryRobe'].includes(part)) headboardMesh(g, i, part, config, decor)
+  if (part === 'angled' || part === 'entryDesk') desk(g, i, decor, true)
   if (part === 'robe') wardrobe(g, i, config, decor)
   if (part === 'desk') desk(g, i, decor)
   if (part === 'bridge') bridge(g, i, config, decor)
@@ -256,7 +275,10 @@ export function connectingPanels(parent, items, decor) {
     const panel = cutaway(group(parent, desk.x, y, box(desk)[3]), 180)
     panel.rotation.y = Math.PI
     block(panel, mat('#d1bfaa', 'fabric'), 0, h / 2, 1, w, h, 2)
-    for (const s of [-1, 1]) block(panel, oak, s * (w / 2 - 1), h / 2, d / 2, 2, h, d)
+    for (const s of [-1, 1]) {
+      const length = s > 0 && partOf(desk) === 'entryDesk' ? Math.min(d, desk.d * 0.25) : d
+      block(panel, oak, s * (w / 2 - 1), h / 2, length / 2, 2, h, length)
+    }
     for (let n = 0; n < 12; n++) block(panel, oak, w / 2 - 3 - n * 1.35, h / 2, 2.34, 0.9, h, 0.7)
     strip(panel, 0, h - 0.64, 4, w - 5)
   }
@@ -265,9 +287,10 @@ export function connectingPanels(parent, items, decor) {
     // door. No floor cabinet, track or overhead storage crosses the entry.
     const back = cutaway(group(parent, west, 0, south), 180)
     const left = cutaway(group(parent, west, 0, south), 90)
-    block(left, oak, 0.65, 211, -45, 1.3, 118, 90)
-    block(left, wood('#936d50'), 1.36, 175, -45, 0.15, 0.65, 90)
-    block(left, wood('#caab85'), 1.36, 224, -45, 0.15, 0.65, 90)
+    const length = south - box(robe)[3]
+    block(left, oak, 0.65, 211, -length / 2, 1.3, 118, length)
+    block(left, wood('#936d50'), 1.36, 175, -length / 2, 0.15, 0.65, length)
+    block(left, wood('#caab85'), 1.36, 224, -length / 2, 0.15, 0.65, length)
     block(back, oak, 50, 246.5, -2, 100, 47, 4)
     block(back, wood('#986e4c'), 50, 224, -2.1, 100, 2, 4.2)
     strip(back, 50, 223.8, -4.24, 95)

@@ -1,11 +1,11 @@
-import { box, round } from './plan.js'
-
-export const cutCm = 30
+import { box, round, deskCutCm } from './plan.js'
+export { cutCm, entryCutCm, deskCutCm } from './plan.js'
 
 // Room placement still reserves the whole cabinet rectangle. Only the entry
 // measurement and the walking cylinder use the clipped front-right corner.
 export function deskCorner(item) {
-  if (item.key !== 'custom' || item.detail !== 'Fitted · angled desk') return null
+  const cutCm = deskCutCm(item)
+  if (!cutCm) return null
   const [x, z, right, bottom] = box(item)
   const cutRight = item.r === 0 || item.r === 90
   const cutBottom = item.r === 0 || item.r === 270

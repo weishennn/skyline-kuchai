@@ -228,29 +228,41 @@ function cabinet(p, tall, finish, opened, decor) {
   slidingFront(p, w, d, tall ? lower : 2, upper - 2, finish, opened, tall)
 }
 
-// 3.0 borrows 23.44 cm from the low headboard. A shallow fixed return
-// carries the upholstery past the pillow, in front of the two recessed
-// tracks. Nothing on the bed side needs a drawer pull or a door swing.
-function wideCloset(p, finish, opened, decor) {
+// Face the room entrance. The lower bank ends at the headboard line.
+// The last 24.44 cm over the bed drawer is completely open up to y=64.
+function entryWardrobe(p, finish, opened, decor) {
   const w = 91.44,
-    d = 67,
-    inside = w - 4
-  plinth(p, w, d)
-  block(p, oak('#8d6b4b'), 0, 90, -32.5, w, 166, 2)
-  for (const s of [-1, 1]) block(p, oak(), s * (w / 2 - 1), 90, 0, 2, 166, d)
+    d = 60.96,
+    inside = w - 4,
+    baseWidth = 67
+  const base = group(p, (baseWidth - w) / 2)
+  plinth(base, baseWidth, d)
+  for (const sign of [-1, 1]) block(base, oak(), sign * (baseWidth / 2 - 1), 35.5, 0, 2, 57, d)
+  block(base, dark, 0, 35.5, -1.25, baseWidth - 4, 57, d - 2.5)
+  for (const y of [16.5, 35.5, 54.5]) {
+    block(base, oak('#c19b76'), 0, y, d / 2 - 1.25, baseWidth - 4.6, 18.4, 2, 0.24)
+    block(base, dark, 0, y + 5.7, d / 2 - 0.19, 15, 1.2, 0.12, 0.06)
+    block(base, bronze, 0, y + 5.35, d / 2 - 0.1, 14.8, 0.42, 0.1)
+  }
+
+  block(p, oak(), 0, 65, 0, w, 2, d, 0.15)
+  block(p, oak('#8d6b4b'), 0, 119.5, 1 - d / 2, inside, 107, 2)
+  block(p, oak(), 1 - w / 2, 119.5, 0, 2, 107, d, 0.65)
+  block(p, oak(), w / 2 - 1.14, 119.5, 0, 1.72, 107, d, 0.65)
+  // A recess in the exposed end gable keeps the edge clean beside the
+  // pillows. The thin reeded face remains within the overall width.
+  const facing = group(p, w / 2 - 0.24, 119.5, -5)
+  facing.rotation.y = Math.PI / 2
+  block(facing, oak('#976d4c'), 0, 0, 0.065, 43, 91, 0.23)
+  for (let n = -15; n <= 15; n++) block(facing, oak('#bb936d'), n * 1.34, 0, 0.207, 0.9, 90, 0.055)
   block(p, oak(), 0, 174, 0, w, 2, d, 0.28)
-  block(p, oak('#996f50'), 0, 171.9, 30.48, inside, 2.2, 6.04)
-  block(p, lamp(), 0, 170.6, 29.3, inside - 1, 0.5, 1)
+  slidingFront(p, w, d, 66, 173, finish, opened, true)
   if (opened) {
-    // One continuous rail and two low drawers, both on the accessible end.
-    const clothes = group(p, 0, 0, -5.1)
-    cyl(clothes, bronze, 0, 155, 0, 1.28, inside).rotation.z = Math.PI / 2
-    block(clothes, oak(), 0, 44, 0, inside, 2, 51)
-    block(clothes, oak(), -1, 25, 0, 1.8, 36, 50)
-    for (const y of [16, 34]) {
-      block(clothes, oak('#c39c79'), -22.6, y, 23.2, 40.2, 16.9, 2, 0.32)
-      block(clothes, dark, -22.6, y + 4, 24.28, 13, 1.4, 0.22)
-    }
+    // The uninterrupted rail lets the hangers travel the full width of
+    // the bay while the two leaves stack over either half of the opening.
+    const clothes = group(p, 0, 0, -2.5)
+    cyl(clothes, bronze, 0, 162, 0, 1.28, inside).rotation.z = Math.PI / 2
+    block(clothes, lamp(), 0, 172.45, 24, inside - 2, 1, 1.55)
     if (decor) {
       const colors = [
         '#60695d',
@@ -266,33 +278,25 @@ function wideCloset(p, finish, opened, decor) {
         '#aca78e',
       ]
       colors.forEach((tone, k) => {
-        const hanger = group(clothes, (k - 5) * 7.68, 145, 0)
+        const hanger = group(clothes, (k - 5) * 7.68, 152, 0)
         cyl(hanger, bronze, 0, 5, 0, 0.4, 10)
-        const h = 73 + ((k * 11) % 21)
+        const h = 68 + ((k * 11) % 13)
         block(hanger, linen(tone), 0, -h / 2 - 3, 0, 6.45, h, 38, 2.8)
         for (const s of [-1, 1]) {
           block(hanger, oak(), 0, -3.2, s * 9, 1.4, 1.6, 19.2).rotation.x = s * 0.34
           block(hanger, linen(tone), 0, -24, s * 18.7, 6, 38, 6.15, 2.6).rotation.x = -s * 0.07
         }
       })
-      for (let k = 0; k < 4; k++) block(clothes, linen(colors[5 + k]), 20, 11 + 7.25 * k, 0, 32, 7, 42, 2.45)
     }
   }
-  // Rear of the upholstered section starts at depth 61.5. The leading
-  // surface of the outer sliding leaf stays behind the 60.96 cm plane.
-  const tracks = group(p, 0, 0, -3.02)
-  slidingFront(tracks, w, 60.96, 7, 171, finish, opened, true)
-  block(p, oak(), 35, 44, 28.95, 21.44, 74, 1.5, 0.25)
-  block(p, linen('#a48161'), 35, 57, 31.4, 21.3, 44, 4.1, 1.65)
-  block(p, oak(), 35, 81, 30.85, 21.44, 3, 5.2, 0.3)
-  block(p, bronze, 24.6, 57, 31.42, 0.48, 44, 3.85)
 }
+
 export function headboardMesh(g, i, part, config = {}, decor = true) {
   const p = group(g)
   const tall = part === 'lowRobe'
-  if (tall && config.threeFoot) {
-    p.scale.set(i.w / 91.44, i.h / 175, i.d / 67)
-    wideCloset(p, i.color, config.opened, decor)
+  if (part === 'entryRobe') {
+    p.scale.set(i.w / 91.44, i.h / 175, i.d / 60.96)
+    entryWardrobe(p, i.color, config.opened, decor)
     return
   }
   const [w, d, h] = part === 'head' ? [157, 67, 110] : tall ? [68, 67, 175] : [98, 35, 108]

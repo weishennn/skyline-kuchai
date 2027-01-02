@@ -1,5 +1,5 @@
 import { box } from './plan.js'
-import { deskCorner } from './desk-corner.js'
+import { deskCorner, deskCutCm, entryCutCm } from './desk-corner.js'
 import { isAC } from './placement.js'
 import {
   partOf,
@@ -57,17 +57,20 @@ export function joineryPlan(i, opts, { draw, rect, wood, oval, ink, line, shape 
     )
   if (part === 'loft')
     return draw(98, 35, rect(0, 0, 98, 35, '#fff7df38', 1, line) + rect(0, 15, 96, 2, '#947a60'))
-  if (part === 'angled')
+  const cut = deskCutCm(i)
+  if (cut)
     return draw(
       160,
       60,
-      shape('M-80 -30H80V0L50 30H-80Z', i.color, ink) +
+      shape(`M-80 -30H80V${30 - cut}L${80 - cut} 30H-80Z`, i.color, ink) +
         rect(-12, 10, 76, 30, '#615342', 2) +
         rect(-10, -12, 63, 4, '#373534', 1) +
         rect(-9, 11, 39, 12, '#262524', 1) +
         oval(-36, 12, 3.4, 5, '#cad1ca') +
         oval(-61, -5, 9, 9, '#708156') +
-        rect(50, -1, 24, 17, '#eee8db', 1, ink),
+        (cut === entryCutCm
+          ? rect(50, -5, 18, 13, '#eee8db', 1, ink)
+          : rect(50, -1, 24, 17, '#eee8db', 1, ink)),
     )
   if (part === 'desk')
     return draw(
@@ -86,18 +89,10 @@ export function joineryPlan(i, opts, { draw, rect, wood, oval, ink, line, shape 
     for (let j = 1; j < n; j++) face += rect(i.w * (j / n - 0.5), 0, 0.7, i.d, '#6c533d92')
     return '<g stroke-dasharray="5 3">' + draw(i.w, i.d, face) + '</g>'
   }
-  const inset = part === 'lowRobe' && conf.threeFoot ? (i.d * 6.04) / 67 : 0
-  const padWidth = (i.w * 21.44) / 91.44
   let face = wood(i.w, i.d)
-  if (inset) {
-    // The carcass is still full depth. Only the tracks run behind the
-    // upholstered headboard extension on the window end of the cabinet.
-    face += rect(0, (i.d - inset) / 2, (i.w * 87.44) / 91.44, inset, '#84654a', 0)
-    face += rect((i.w - padWidth) / 2, (i.d - inset) / 2, padWidth, inset, '#cebaa0', 1.25, ink)
-  }
   for (const [n, k] of [-1, 1].entries()) {
     const pos = ((conf.opened === 1 ? 1 : conf.opened === 2 ? -1 : k) * i.w) / 4
-    face += rect(pos, i.d / 2 - inset - (n ? 1.5 : 5), i.w / 2 - 1, 2.5, n ? '#fff9ed' : '#936c51', 0.5, ink)
+    face += rect(pos, i.d / 2 - (n ? 1.5 : 5), i.w / 2 - 1, 2.5, n ? '#fff9ed' : '#936c51', 0.5, ink)
   }
   return draw(i.w, i.d, face)
 }
@@ -145,7 +140,7 @@ export function roomDiagram(items, config) {
         '" y="' +
         (piece.z + 4) +
         '" font-size="10" text-anchor="middle" fill="white">AC</text>'
-    } else if (part === 'angled') {
+    } else if (deskCutCm(piece)) {
       const corner = deskCorner(piece)
       const { x, z, sx, sz, dx, dz } = corner
       const w = (shape[2] - shape[0]) * sx,
@@ -164,7 +159,13 @@ export function roomDiagram(items, config) {
         'V' +
         (z + dz * sz) +
         'Z" fill="#efdfca" stroke="#916e4d"/>'
-    } else if (part === 'robe' || part === 'bridge' || part === 'loft' || part === 'lowRobe') {
+    } else if (
+      part === 'robe' ||
+      part === 'bridge' ||
+      part === 'loft' ||
+      part === 'lowRobe' ||
+      part === 'entryRobe'
+    ) {
       high += rect(shape, '#d7bda1', '#79563a')
       if (isSlider(part, config.doors)) {
         const a = arcs(piece, 'hinge')

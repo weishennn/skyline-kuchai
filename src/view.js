@@ -4,6 +4,7 @@ import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
 import { partOf, drawerStudy, joineryRun, isHeadboardDesign } from './room-design.js'
 import { trialFan, joineryLights, connectingPanels } from './joinery-3d.js'
+import { entryClearances } from './entry-access.js'
 import { joineryPlan, fanOverlay, planHit, planLayers } from './joinery-plan.js'
 import { previewItems, isAC } from './placement.js'
 import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
@@ -26,6 +27,48 @@ import {
   round,
 } from './plan.js'
 const mounted = (i) => i.y >= 90 && ['showcase', 'pegboard'].includes(i.form)
+const standingShape = new T.CircleGeometry(1, 64),
+  rim = new T.RingGeometry(21, 22, 64),
+  foot = new T.SphereGeometry(1, 12, 8)
+function entrySpot(state, items) {
+  if (
+    state.room !== 'second' ||
+    state.renovated !== 'v3' ||
+    !state.cabinet?.opened ||
+    state.mode === 'walk' ||
+    state.trial ||
+    state.selected ||
+    state.shopping
+  )
+    return null
+  const info = entryClearances(items)
+  if (!info?.accessible) return null
+  const { x, z } = info.spots[state.cabinet.opened - 1]
+  const [l, t] = bounds('second')
+  return [l + x, t + z]
+}
+function showStandingSpot(model, [x, z]) {
+  const marker = group(model, x, 0.54, z)
+  const plate = new T.Mesh(standingShape, mat('#387a68', '', true, 0.48))
+  plate.rotation.x = -Math.PI / 2
+  plate.scale.set(22, 22, 1)
+  marker.add(plate)
+  const edge = new T.Mesh(rim, mat('#306251', '', true))
+  edge.rotation.x = -Math.PI / 2
+  edge.position.y = 0.09
+  marker.add(edge)
+  for (const sign of [-1, 1])
+    for (const [a, b] of [
+      [-4, 7.6],
+      [6.2, 3.8],
+    ]) {
+      const sole = new T.Mesh(foot, mat('#f6ffe8', '', true))
+      sole.scale.set(3.9, 0.12, b)
+      sole.position.set(sign * (a < 0 ? 8 : 6.6), 0.38, a)
+      sole.rotation.y = sign * -0.14
+      marker.add(sole)
+    }
+}
 const shortName = {
   master: 'Master',
   second: 'Bed 2',
@@ -281,6 +324,8 @@ export function createView(stage, get) {
       ),
     )
     if (shown.some(partOf)) {
+      const spot = entrySpot(s, shown)
+      if (spot) showStandingSpot(model, spot)
       joineryLights(model, shown)
       // Keep the rest of the built-ins assembled during a drag. Only the
       // moving module is detached until its final placement is known.
@@ -582,8 +627,9 @@ export function createView(stage, get) {
       az = -145
       alt = 28
       if (isHeadboardDesign(get().renovated)) {
-        az = get().cabinet.deskView ? 137 : 48
-        alt = get().cabinet.deskView ? 32 : 34
+        const entry = get().renovated === 'v3'
+        az = get().cabinet.deskView ? 137 : entry ? (get().cabinet.opened ? 12 : 28) : 48
+        alt = get().cabinet.deskView ? 32 : entry ? (get().cabinet.opened ? 36 : 32) : 34
       }
     }
     const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
@@ -739,7 +785,15 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
     if (!gap && k !== 'wall')
       markup += path(v ? 'M' + (x + t / 2) + ' ' + z + 'v' + l : 'M' + x + ' ' + (z + t / 2) + 'h' + l)
   }
-  markup += doorPlan(s.room, k)
+  const spot = entrySpot(s, s.items)
+  markup += doorPlan(s.room, k, !!spot)
+  if (spot)
+    markup +=
+      '<g transform="translate(' +
+      spot.join(' ') +
+      ')"><circle r="22" fill="#d4eadb" stroke="#216451"/><path d="M-3 -14L0 -19L3 -14Z" fill="#216451"/>' +
+      label(0, 4, '站位', '#215341', 10) +
+      '</g>'
   // Coordinates of each symbol are local centimetres at its native size. A single
   // scale converts the drawing to the edited footprint, including rotated items.
   const visible = s.items.filter(

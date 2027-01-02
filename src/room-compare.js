@@ -37,8 +37,8 @@ function gap(first, second) {
 function analyse(source) {
   const items = source.filter(valid)
   const find = (names) => items.find((i) => names.includes(partOf(i)))
-  const robe = find(['robe', 'lowRobe']) || items.find((i) => i.form === 'wardrobe')
-  const desk = find(['desk', 'angled']) || items.find((i) => i.form === 'desk')
+  const robe = find(['robe', 'lowRobe', 'entryRobe']) || items.find((i) => i.form === 'wardrobe')
+  const desk = find(['desk', 'angled', 'entryDesk']) || items.find((i) => i.form === 'desk')
   const bed = items.find(isDrawerBed) || items.find((i) => i.form === 'bed')
   const chair = items.find(chairs)
   const canTest = isDrawerBed(bed)
@@ -89,7 +89,7 @@ function pieceMarkup(i) {
   }
   if (part === 'loft' || part === 'bridge')
     return `<g stroke-dasharray="5 3">${rectangle(bounds, '#ffffff35', '#846445')}</g>`
-  if (part === 'robe' || part === 'lowRobe' || i.form === 'wardrobe') {
+  if (part === 'robe' || part === 'lowRobe' || part === 'entryRobe' || i.form === 'wardrobe') {
     return (
       rectangle(bounds, '#8e6443', '#714c35') +
       `<g transform="translate(${i.x} ${i.z}) rotate(${-i.r})"><path d="M${-i.w * 0.44} ${i.d * 0.4}h${i.w * 0.44}m0 -4h${i.w * 0.44}" stroke="#f6ecdb" stroke-width="2"/></g>`

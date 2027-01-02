@@ -9,7 +9,7 @@ test('the desk covers tucked upholstery but the exposed backrest remains selecta
   for (const build of [headboardRoom, threeFootRoom]) {
     const room = build()
     const chair = room.find((i) => i.form === 'chair' || i.form === 'seat')
-    const desk = room.find((i) => partOf(i) === 'angled')
+    const desk = room.find((i) => ['angled', 'entryDesk'].includes(partOf(i)))
     const upper = room.find((i) => partOf(i) === 'bridge')
     Object.assign(chair, { x: 528, z: chair.key === 'duov3' ? 324 : 321 })
     assert.ok(isTucked(chair, desk))
@@ -26,17 +26,17 @@ test('the desk covers tucked upholstery but the exposed backrest remains selecta
     const schematic = roomDiagram(room, { diameter: 42, across: 130, along: 160, doors: 'slide' })
     assert.ok(schematic.includes('#efdfca'))
     assert.equal(planHit(room, 442, 316, 1), undefined)
-    assert.equal(planHit(room, 462, 329, 1), desk.id)
+    assert.equal(planHit(room, 475, 329, 1), desk.id)
   }
 })
 
-test('the recessed sliding leaves stay behind the fixed headboard extension', () => {
-  const robe = threeFootRoom().find((i) => partOf(i) === 'lowRobe')
+test('both sliders open along the front of the wardrobe', () => {
+  const robe = threeFootRoom().find((i) => partOf(i) === 'entryRobe')
   for (const opened of [0, 1, 2]) {
     const panels = []
     joineryPlan(
       robe,
-      { threeFoot: true, opened },
+      { opened },
       {
         wood: () => '',
         draw: () => '',
@@ -46,11 +46,10 @@ test('the recessed sliding leaves stay behind the fixed headboard extension', ()
         },
       },
     )
-    const [, pad, left, right] = panels
-    assert.equal(pad.w, 21.44)
-    assert.equal(pad.d, 6.04)
-    assert.equal(pad.x + pad.w / 2, robe.w / 2)
-    for (const leaf of [left, right]) assert.ok(leaf.z + leaf.d / 2 < pad.z - pad.d / 2)
+    const [left, right] = panels
+    assert.equal(robe.r, 0)
+    assert.equal(panels.length, 2)
+    for (const leaf of panels) assert.ok(leaf.z > robe.d / 2 - 6)
     assert.equal(left.x === right.x, opened !== 0)
   }
 })
@@ -68,7 +67,7 @@ test('the aisle beside a tucked Duo V3 is reachable in the three-foot room', () 
     [388, 329],
     [414, 322],
     [429, 312],
-    [442, 289],
+    [453, 299],
     [468, 264],
     [567, 264],
   ]) {

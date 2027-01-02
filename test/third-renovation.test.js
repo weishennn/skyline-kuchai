@@ -16,7 +16,7 @@ import {
 
 const wire = (data) => familyPlan(JSON.stringify({ version: 4, layout: 'malm165', dirty: false, ...data }))
 const visitor = (plan) => readTour(null, async () => Response.json({ revision: 129, plan }))
-const wardrobe = (items) => items.find((item) => partOf(item) === 'lowRobe')
+const wardrobe = (items) => items.find((item) => ['entryRobe', 'lowRobe'].includes(partOf(item)))
 const chair = (items) => items.find((item) => item.key === 'duov3')
 function home() {
   const items = [make('plant', 'second', 400, 100)]

@@ -12,7 +12,9 @@ Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=
 
 ### Renovation 3.0
 
-[Open the three-foot wardrobe](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3) or [walk into the room](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3&walk=second). The 91.44 × 67 × 175 cm wardrobe takes 23.44 cm from the 2.0 headboard, leaving the air conditioner, entrance and bed in place. The padded return at the bed covers the lower 21.44 cm of the wardrobe width. Recessed door tracks slide behind the return, with the hanging rail above and lower pull-outs at the aisle end only. Check the actual track, handle, bedding and hanging clearances before fabrication.
+[Try taking clothes from either half](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3&inspect=access) or [check the standing positions](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3&inspect=fan). This revision faces the 91.44 × 60.96 × 175 cm wardrobe toward the entrance. It keeps the full headboard, bed, AC and room door positions. Close the bedroom door first because the two alternative standing positions overlap its swing. Select **试取衣** and **开另一边** to see each 42.72 cm opening. The wardrobe has about 96 cm of vertical hanging space above the lower shelf.
+
+The 160 × 60 cm top has a 45 cm chamfer at the entrance end. The narrowest gap to the wardrobe is about 64 cm. The head-end bed drawer slides into a 64 cm high recess below the projecting end of the wardrobe. About 22.4 cm of that drawer stays under the cabinet when extended. Confirm the support detail, AC service clearance and door swing on site before ordering.
 
 Use **收椅** or **拉出椅子**. View mode and the guest link preview the movement. Use Edit to keep the new position. Dragging also permits partial insertion into the clear part of the desk. The model uses a 69.6 cm underside at the 75 cm desktop setting, 62 cm arms at the Duo V3 low setting and a limit imposed by the backrest and rear support. Confirm the actual seat height and adjustable armrests.
 

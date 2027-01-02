@@ -346,7 +346,20 @@ export function clearances(item, items) {
         item.room === j.room &&
         Math.min(item.y + item.h, j.y + j.h) > Math.max(item.y, j.y),
     )
-    .map(box)
+    .map((j) => {
+      // Only the low part of the entry wardrobe stops a bed drawer.
+      // Its upper case spans the full width at 64 cm above the floor.
+      if (
+        j.key !== 'custom' ||
+        j.detail !== 'Fitted · entry wardrobe' ||
+        item.y + item.h > j.y + (64 * j.h) / 175
+      )
+        return box(j)
+      const baseW = (67 * j.w) / 91.44,
+        shift = (j.w - baseW) / 2
+      const a = (j.r * Math.PI) / 180
+      return box({ ...j, w: baseW, x: j.x - shift * Math.cos(a), z: j.z + shift * Math.sin(a) })
+    })
   return [0, 1, 2, 3].map((side) => {
     const axis = side % 2,
       across = 1 - axis,

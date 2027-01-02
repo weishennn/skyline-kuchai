@@ -155,7 +155,7 @@ function modal(rooms) {
         .filter((id) => !walking() || id !== 'ledge')
         .map((id) =>
           id === 'second' && !walking()
-            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated === true}" data-layout="fitted">Bedroom 2 · 装修版 1.0</button><button aria-current="${current === id && state.renovated === 'v2'}" data-layout="v2">Bedroom 2 · 装修版 2.0</button><button aria-current="${current === id && state.renovated === 'v3'}" data-layout="v3">Bedroom 2 · 装修版 3.0</button>`
+            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated === true}" data-layout="fitted">Bedroom 2 · 装修版 1.0</button><button aria-current="${current === id && state.renovated === 'v2'}" data-layout="v2">Bedroom 2 · 装修版 2.0</button><button aria-current="${current === id && state.renovated === 'v3'}" data-layout="v3">Bedroom 2 · 3.0 衣柜朝门</button>`
             : `<button aria-current="${current === id}" data-room="${id}">${roomName(id)}</button>`,
         )
         .join('') +
@@ -294,6 +294,8 @@ async function refresh() {
       $('#waiting').hidden = true
       if (!view.has3d) toast('3D unavailable on this device. Showing the floor plan.')
       else if (state.room === 'second' && options.get('inspect') === 'compare') designs.compare()
+      else if (state.room === 'second' && state.renovated === 'v3' && options.get('inspect') === 'access')
+        designs.tryEntry()
       else if (state.renovated && options.get('inspect') === 'fan') designs.review()
       else if (options.has('walk')) setMode('walk')
     } else toast('Layout updated')

@@ -427,12 +427,23 @@ const normal = [
   [-1, 0],
 ]
 
+// Nominal cuts on a 160 × 60 desk. Share the profile with the plan,
+// walk, 3D top and clearance diagram so the chair respects the entire cut.
+export const cutCm = 30
+export const entryCutCm = 45
+export function deskCutCm(item) {
+  if (item?.key !== 'custom') return 0
+  if (item.detail === 'Fitted · entry desk') return entryCutCm
+  return item.detail === 'Fitted · angled desk' ? cutCm : 0
+}
+
 // Return a chair's position in the fitted desk's local frame. Only the open
 // knee bay in front of the named models is eligible for this overlap.
 export function kneeSpace(chair, desk) {
+  const cut = deskCutCm(desk)
   if (
     desk?.key !== 'custom' ||
-    !['Fitted · angled desk', 'Fitted · writing desk'].includes(desk.detail) ||
+    !(cut || desk.detail === 'Fitted · writing desk') ||
     !Object.hasOwn(seatedProfiles, chair?.key) ||
     chair.room !== desk.room ||
     chair.hidden ||
@@ -447,9 +458,9 @@ export function kneeSpace(chair, desk) {
     dz = chair.z - desk.z
   // joinery-3d.js: the low rail is at 69.6 cm on a 75 cm desk. Allow 1 cm
   // tolerance. Leave the rear 4.8 cm ledger and side gable clear, and stay
-  // on the full-depth part of the 30 cm clipped front.
+  // on the full-depth part of the clipped front.
   const vertical = desk.y + desk.h * (69.6 / 75) - chair.y - chair.h * (arm / nominal[4])
-  const end = desk.detail === 'Fitted · angled desk' ? 30 : 2.2
+  const end = cut || 2.2
   return {
     nx,
     nz,

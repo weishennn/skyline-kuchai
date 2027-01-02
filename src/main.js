@@ -1409,7 +1409,12 @@ function openPop(kind, el) {
                 'Bedroom 2 · 装修版 2.0',
                 s.room === id && s.renovated === 'v2',
               ) +
-              menu('roomDesign:v3', 'Layers', 'Bedroom 2 · 装修版 3.0', s.room === id && s.renovated === 'v3')
+              menu(
+                'roomDesign:v3',
+                'Layers',
+                'Bedroom 2 · 3.0 衣柜朝门',
+                s.room === id && s.renovated === 'v3',
+              )
             : menu('room:' + id, 'DoorOpen', roomName(id), s.room === id),
         )
         .join('')
@@ -2525,6 +2530,8 @@ view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  if (state.room === 'second' && state.renovated === 'v3' && params.get('inspect') === 'access')
+    return designs.tryEntry()
   if (state.room === 'second' && params.get('inspect') === 'compare') return designs.compare()
   if (state.renovated && state.room === 'second' && params.get('inspect') === 'fan') return designs.review()
   if (params.get('angle') === '1' && view.has3d) {

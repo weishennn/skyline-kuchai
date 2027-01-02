@@ -10,6 +10,7 @@ import {
   isHeadboardDesign,
 } from './room-design.js'
 import { elevation } from './bedside-study.js'
+import { entryReview, entryClearances } from './entry-access.js'
 import { roomDiagram } from './joinery-plan.js'
 import { compareBedrooms } from './room-compare.js'
 import { seating, nextChairPose, seatDescription } from './seat-control.js'
@@ -95,9 +96,14 @@ export function roomSwitch(
       button('compare', '对比', null, 'join-compare') +
       (active
         ? '<i></i>' +
-          (isHeadboardDesign(active) ? button('camera', c.deskView ? '看床头' : '看书桌') : '') +
+          (isHeadboardDesign(active)
+            ? button('camera', c.deskView ? (active === 'v3' ? '看衣柜' : '看床头') : '看书桌')
+            : '') +
           (seat ? button('chair', seat.tucked ? '拉出椅子' : '收椅', null, 'seat-button') : '') +
-          button('doors', c.opened === 1 ? '开另一边' : c.opened === 2 ? '关柜门' : '开柜门') +
+          button(
+            'doors',
+            c.opened === 1 ? '开另一边' : c.opened === 2 ? '关柜门' : active === 'v3' ? '试取衣' : '开柜门',
+          ) +
           button(
             'study',
             fanIcon + (isHeadboardDesign(active) ? '<span>尺寸与净距</span>' : '<span>风扇和尺寸</span>'),
@@ -160,8 +166,14 @@ export function roomSwitch(
       '。'
   }
   const dimensions = () => {
-    const a = designItem(state.items, 'robe') || designItem(state.items, 'lowRobe'),
-      b = designItem(state.items, 'desk') || designItem(state.items, 'angled'),
+    const a =
+        designItem(state.items, 'entryRobe') ||
+        designItem(state.items, 'robe') ||
+        designItem(state.items, 'lowRobe'),
+      b =
+        designItem(state.items, 'entryDesk') ||
+        designItem(state.items, 'desk') ||
+        designItem(state.items, 'angled'),
       d = designItem(state.items, 'bridge')
     const size = (i, label) =>
       i
@@ -185,7 +197,7 @@ export function roomSwitch(
       ${check.footOK || check.headOK ? button('tray', check.footOK && check.headOK ? '试拉两格抽屉' : check.headOK ? '试拉床头抽屉' : '试拉床尾抽屉') : ''}</div>`
       : ''
     panel.classList.toggle('review-v2', v2)
-    panel.innerHTML = `<div class="join-head"><h2 id="fit-title">${v3 ? '中房 3.0 · 三尺衣柜' : v2 ? '中房 2.0 · 木作与净距' : '中房 · 木作与风扇'}</h2>${button('done', '关闭')}</div>
+    panel.innerHTML = `<div class="join-head"><h2 id="fit-title">${v3 ? '中房 3.0 · 衣柜朝门' : v2 ? '中房 2.0 · 木作与净距' : '中房 · 木作与风扇'}</h2>${button('done', '关闭')}</div>
       <div class="join-grid">
       <div class="join-figure">
         <div class="diagram"></div>
@@ -193,8 +205,7 @@ export function roomSwitch(
         ${tray}
       </div>
       <div class="join-options">
-        ${v3 ? '<div class="robe-note"><b>3.0 · 内嵌式推拉门</b><p>预设柜宽 91.44 cm，含两侧板。靠床的 21.44 cm 下段做固定软包，推拉门从背后滑过。挂衣杆贯通，底部抽屉只设在过道侧。</p></div>' : ''}
-        ${v2 ? elevation(state.items) + dimensions() : ''}
+        ${v3 ? entryReview(state.items) + dimensions() : v2 ? elevation(state.items) + dimensions() : ''}
         <h3>风扇试摆 <small>位置及尺寸为估算</small></h3>
         <div class="join-select"><label>扇叶直径 <select aria-label="扇叶直径" data-fan="diameter">${presets.map((n) => `<option value="${n}" ${n === c.diameter ? 'selected' : ''}>${n} 寸</option>`).join('')}</select></label>
         <span class="fan-diameter"></span>${button('centre', '还原居中')}</div>
@@ -230,6 +241,17 @@ export function roomSwitch(
     view.reset()
     view.updateItems()
     update()
+  }
+  function tryEntry(side = 1) {
+    if (state.renovated !== 'v3' || blocked()) return
+    state.cabinet.deskView = false
+    resetScene(side, false, false)
+    if (side)
+      toast(
+        entryClearances(state.items)?.accessible
+          ? '先关房门 · ' + (side === 1 ? '左侧' : '右侧') + '取衣站位'
+          : '已修改摆位，请重新核对柜前净空',
+      )
   }
   function act(event) {
     const key = event.target.closest('button[data-join]')?.dataset.join
@@ -278,6 +300,7 @@ export function roomSwitch(
     if (key === 'doors') {
       const slide = c.doors !== 'hinge'
       const next = c.opened === 0 ? 1 : c.opened === 1 ? 2 : 0
+      if (state.renovated === 'v3') return tryEntry(next)
       resetScene(next, c.fan, false)
       if (!slide && next === 1 && fanStudy(state.items, c).parts.robe?.clear <= 0)
         toast('平开测试 · 顶门扫入扇叶范围')
@@ -303,6 +326,7 @@ export function roomSwitch(
     choose,
     compare,
     review,
+    tryEntry,
     get open() {
       return panel.open || comparison.open
     },

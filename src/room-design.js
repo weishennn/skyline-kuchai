@@ -9,6 +9,8 @@ export const joinery = {
   loft: 'Fitted · head loft',
   lowRobe: 'Fitted · low wardrobe',
   angled: 'Fitted · angled desk',
+  entryDesk: 'Fitted · entry desk',
+  entryRobe: 'Fitted · entry wardrobe',
 }
 export const partOf = (i) => i?.key === 'custom' && Object.keys(joinery).find((k) => joinery[k] === i.detail)
 export const [west, north, east, south] = rects('second')[0]
@@ -120,16 +122,23 @@ export function headboardRoom(items = []) {
 }
 export const isHeadboardDesign = (active) => active === 'v2' || active === 'v3'
 export function threeFootRoom(items = []) {
-  // Keep the jamb, AC and the bed at their existing coordinates. Only the
-  // partition between the two sections of the left-hand run moves.
+  // Leave the full headboard intact. The wardrobe now opens onto the entry
+  // landing. Only the raised end extends beyond the plane of the headboard.
   const initial = headboardRoom(items)
   const width = 3 * 30.48,
-    robeStart = 230 - width,
-    headStart = 5,
-    headEnd = robeStart - 2
-  Object.assign(initial[2], { w: mm(headEnd - headStart), z: north + (headStart + headEnd) / 2 })
+    depth = 2 * 30.48
+  initial[2].z = north + 83.5
   initial[3].z = north + 49
-  Object.assign(initial[4], { w: width, z: north + 230 - width / 2, name: '三尺推拉衣柜 · 内嵌轨道' })
+  Object.assign(initial[4], {
+    w: width,
+    d: depth,
+    r: 0,
+    x: west + width / 2,
+    z: north + 162 + depth / 2,
+    detail: joinery.entryRobe,
+    name: '三尺推拉衣柜 · 面向入口',
+  })
+  Object.assign(initial[5], { detail: joinery.entryDesk, name: '门边斜角书桌 · 45 cm 切角' })
   initial[7] = make('duov3', 'second', west + 192.1, north + 270, 0, { hidden: false, parked: false })
   return initial.map((item, n) => ({ ...item, id: '25bb853a-0b5c-419c-bdda-d58849e9da8' + n }))
 }
@@ -159,7 +168,7 @@ export function changeDesign(state, active) {
   state.headboard = active === 'v2' ? null : builtins2
   state.threeFoot = active === 'v3' ? null : builtins3
   state.renovated = active
-  state.cabinet = { ...carpentryDefault(), deskView: isHeadboardDesign(active), threeFoot: active === 'v3' }
+  state.cabinet = { ...carpentryDefault(), deskView: active === 'v2' }
   state.chairTrial = null
   state.selected = null
 }
@@ -198,8 +207,8 @@ export function joineryRun(items) {
   const get = (k) => designItem(items, k)
   const head = get('head'),
     loft = get('loft'),
-    robe = get('lowRobe'),
-    desk = get('angled'),
+    robe = get('entryRobe') || get('lowRobe'),
+    desk = get('entryDesk') || get('angled'),
     bridge = get('bridge')
   const left = (i) => i?.r === 90 && Math.abs(box(i)[0] - west) < 0.2
   const end = head && box(head)[3]
@@ -215,13 +224,14 @@ export function joineryRun(items) {
       const [l, t, r, b] = box(i)
       return Math.min(r, x2) - Math.max(l, x1) > 0.01 && Math.min(b, z2) - Math.max(t, z1) > 0.01
     })
+  const front = partOf(robe) === 'entryRobe' && robe.r === 0 && Math.abs(box(robe)[0] - west) < 0.2
   const seam =
     left(head) &&
-    left(robe) &&
+    (left(robe) || front) &&
     head.y === robe.y &&
     robe.h >= head.h &&
-    Math.abs(robe.d - head.d) < 0.2 &&
-    box(robe)[1] >= end &&
+    (front ? robe.w >= head.d : Math.abs(robe.d - head.d) < 0.2) &&
+    box(robe)[1] >= end - 0.001 &&
     box(robe)[1] - end <= 6 &&
     free(west, end, west + head.d, box(robe)[1], robe.y, robe.y + robe.h)
   // Beyond a small reveal, use the actual supported overlap rather than
@@ -264,7 +274,7 @@ export function joineryRun(items) {
     study &&
     Math.abs(box(desk)[3] - south) < 0.2 &&
     Math.abs(box(desk)[0] - west - 100) < 0.2 &&
-    Math.abs(box(robe)[3] - north - 230) < 0.2 &&
+    Math.abs(box(robe)[3] - north - (front ? 222.96 : 230)) < 0.2 &&
     robe.h >= 155 &&
     robe.h <= 200 &&
     bridge.y + bridge.h >= 225
@@ -278,7 +288,13 @@ export function designURL(base, renovated) {
   return u.href
 }
 export function isSlider(part, style) {
-  return part === 'loft' || part === 'lowRobe' || style === 'slide' || (part === 'robe' && style !== 'hinge')
+  return (
+    part === 'entryRobe' ||
+    part === 'loft' ||
+    part === 'lowRobe' ||
+    style === 'slide' ||
+    (part === 'robe' && style !== 'hinge')
+  )
 }
 export function countDoors(part, style) {
   return part === 'bridge' ? (style === 'slide' ? 4 : 5) : 2

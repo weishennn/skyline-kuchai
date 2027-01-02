@@ -1,5 +1,5 @@
 import { box, doors, round, rects } from './plan.js'
-import { entryGap, cutCm } from './desk-corner.js'
+import { entryGap, deskCutCm } from './desk-corner.js'
 import { isAC } from './placement.js'
 import { designItem, joineryRun } from './room-design.js'
 
@@ -10,20 +10,23 @@ const leftRun = (i) => i && i.r === 90 && Math.abs(box(i)[0] - west) < 0.15
 export function bedsideStudy(items) {
   const ac = items.find((i) => isAC(i) && i.room === 'second' && !i.hidden)
   const get = (k) => designItem(items, k)
-  const robe = get('lowRobe'),
+  const robe = get('entryRobe') || get('lowRobe'),
     head = get('head'),
     loft = get('loft'),
-    desk = get('angled')
+    desk = get('entryDesk') || get('angled')
   const gap = entryGap(robe, desk)
   const plain = gap === null ? null : entryGap(robe, { ...desk, detail: '' })
-  const doorGap = leftRun(robe) && box(robe)[2] >= hinge ? round(doorZ - box(robe)[3] - sweep) : null
-  const acAbove = leftRun(ac) && leftRun(robe) && box(ac)[3] > box(robe)[1] && box(ac)[1] < box(robe)[3]
+  const alongside =
+    leftRun(robe) || (get('entryRobe') && robe.r === 0 && Math.abs(box(robe)[0] - west) < 0.15)
+  const doorGap = alongside && box(robe)[2] >= hinge ? round(doorZ - box(robe)[3] - sweep) : null
+  const acAbove = leftRun(ac) && alongside && box(ac)[3] > box(robe)[1] && box(ac)[1] < box(robe)[3]
   const height = acAbove ? round(ac.y - robe.y - robe.h) : null
   const lateral = leftRun(ac) && leftRun(loft) ? round(box(ac)[1] - box(loft)[3]) : null
   return { ac, head, robe, loft, desk, gap, plain, doorGap, height, lateral }
 }
 export function elevation(items) {
   const { ac, head, robe, loft, desk, gap, plain, doorGap, height, lateral } = bedsideStudy(items)
+  const cutCm = desk ? deskCutCm(desk) : 0
   const shape = (i, c, label) => {
     if (!leftRun(i)) return ''
     const x = south - box(i)[3],

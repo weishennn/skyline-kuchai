@@ -8,7 +8,7 @@ export function displayItems(state) {
   return state.chairTrial?.items ?? state.items
 }
 export function seating(items) {
-  const desk = designItem(items, 'angled') || designItem(items, 'desk')
+  const desk = designItem(items, 'entryDesk') || designItem(items, 'angled') || designItem(items, 'desk')
   if (!desk) return null
   const candidates = items.filter(
     (i) => i.room === desk.room && !i.hidden && ['chair', 'seat'].includes(i.form),

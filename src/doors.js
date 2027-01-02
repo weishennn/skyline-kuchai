@@ -151,7 +151,7 @@ export function buildDoors(shell, room, walking) {
     const root = group(shell, door.x, 0, door.z)
     root.rotation.y = -Math.atan2(v, u)
     root.add(leafTemplate(door).clone())
-    built.push({ root, room: door.room, own })
+    built.push({ root, room: door.room, own, restAngle: root.rotation.y })
   }
   return built
 }
@@ -159,22 +159,24 @@ export function buildDoors(shell, room, walking) {
 // Show an architectural section in the cutaway instead of hiding the door.
 // Full-height doors in walking mode and high-wall mode clear the 213 cm jamb.
 export function updateDoors(built, s, alt) {
-  for (const { root, own } of built) {
-    const cut = s.overhead || s.wall === 'low' || alt >= 77
-    const fittedView = s.renovated && s.room === 'second' && own
+  for (const { root, own, room, restAngle } of built) {
+    const entry = s.renovated === 'v3' && s.room === 'second' && room === 'second'
+    root.rotation.y = entry && s.cabinet?.opened && s.mode !== 'walk' ? 0 : restAngle
+    const cut = s.overhead || s.wall === 'low' || alt >= 77 || (entry && !s.cabinet?.deskView)
+    const fittedView = s.renovated && s.renovated !== 'v3' && s.room === 'second' && own
     root.scale.y =
       s.mode === 'walk' || s.wall === 'high' ? 1 : cut ? 0.15 : fittedView ? 1 : own ? 0.48 : 0.15
   }
 }
 
-export function doorPlan(room, k) {
+export function doorPlan(room, k, closeSecond = false) {
   const pen = Math.max(0.65, 0.95 / k)
   let markup = ''
   for (const door of leaves) {
     const { x, z, width: w, along, open, wall } = door
     if (room !== 'all' && !wall.ids.includes(room)) continue
     const own = room === 'all' || room === door.room
-    const [u, v] = orientation(door, own, false)
+    const [u, v] = closeSecond && door.room === 'second' ? along : orientation(door, own, false)
     const sweep = along[0] * open[1] - along[1] * open[0] > 0 ? 1 : 0
     markup += '<g data-door="' + door.room + '">'
     if (own)
