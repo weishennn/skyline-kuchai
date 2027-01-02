@@ -1,0 +1,118 @@
+#room-comparison .rc-body {
+  padding: 12px 22px 16px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+#room-comparison .rc-plans {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#room-comparison figure {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f6f5f1;
+}
+#room-comparison figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+#room-comparison figcaption span {
+  color: #435a4d;
+  font-size: 0.86rem;
+}
+#room-comparison figure > svg {
+  display: block;
+  width: 100%;
+  max-height: min(275px, 34dvh);
+}
+#room-comparison .rc-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 11px auto;
+  font-size: 0.84rem;
+}
+#room-comparison .rc-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#room-comparison .rc-key span:before {
+  content: '';
+  width: 12px;
+  height: 10px;
+  background: #8e6443;
+  border-radius: 2px;
+}
+#room-comparison .rc-key span:nth-child(2):before {
+  background: #47788f;
+}
+#room-comparison .rc-key span:nth-child(3):before {
+  background: #c4e4d6;
+  border: 1px solid #347b64;
+}
+#room-comparison .rc-key span:nth-child(4):before {
+  background: none;
+  border-top: 3px dashed #bf472f;
+  height: 0;
+}
+#room-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+#room-comparison td,
+#room-comparison th {
+  padding: 7px 3px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+#room-comparison th {
+  font-weight: 600;
+}
+#room-comparison th:first-child {
+  text-align: left;
+  width: 31%;
+}
+#room-comparison thead {
+  color: #48584d;
+  background: #eff4ef;
+}
+#room-comparison p {
+  margin-top: 10px;
+  font-size: 0.84rem;
+  color: #62655f;
+}
+@media (max-width: 530px) {
+  #room-comparison .rc-body {
+    padding: 10px;
+    font-size: 0.83rem;
+  }
+  #room-comparison .rc-plans {
+    gap: 6px;
+  }
+  #room-comparison figure {
+    padding: 8px;
+  }
+  #room-comparison figcaption {
+    flex-direction: column;
+  }
+  #room-comparison .rc-key {
+    gap: 4px 9px;
+    font-size: 0.77rem;
+  }
+  #room-comparison th:first-child {
+    width: 26%;
+  }
+  #room-comparison td {
+    overflow-wrap: anywhere;
+  }
+}

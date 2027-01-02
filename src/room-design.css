@@ -46,6 +46,34 @@
 #bedroom-switch .join-off {
   color: #a4411c;
 }
+#bedroom-switch .join-compare {
+  color: #764729;
+  background: #f6f2e9;
+}
+#room-comparison {
+  width: min(760px, 95vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+#room-comparison button {
+  background: #f3f3ee;
+  padding: 9px 14px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+#room-comparison button.join-go {
+  background: #314d43;
+  color: #fff;
+}
+#room-comparison button:hover {
+  filter: brightness(0.96);
+}
+@media (min-width: 761px) and (max-width: 1070px) {
+  #bedroom-switch button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
 #joinery-review.review-v2 .join-figure {
   position: sticky;
   top: 78px;

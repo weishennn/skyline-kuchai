@@ -10,6 +10,7 @@ import {
 } from './room-design.js'
 import { elevation } from './bedside-study.js'
 import { roomDiagram } from './joinery-plan.js'
+import { compareBedrooms } from './room-compare.js'
 import { imperial } from './units.js'
 
 const button = (key, label, on, kind = '') =>
@@ -35,6 +36,31 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
   panel.id = 'joinery-review'
   panel.setAttribute('aria-labelledby', 'fit-title')
   document.body.append(panel)
+  const comparison = document.createElement('dialog')
+  comparison.id = 'room-comparison'
+  comparison.setAttribute('aria-labelledby', 'comparison-title')
+  document.body.append(comparison)
+  function compare() {
+    if (blocked() || state.room !== 'second') return
+    comparison.innerHTML =
+      '<div class="join-head"><h2 id="comparison-title">中房 · 装修对比</h2>' +
+      button('closeCompare', '关闭') +
+      '</div>' +
+      compareBedrooms(state) +
+      '<div class="join-bottom">' +
+      button('fitted', '看装修 1.0') +
+      button('v2', '看装修 2.0', null, 'join-go') +
+      '</div>'
+    comparison.showModal()
+    comparison.scrollTop = 0
+  }
+  comparison.addEventListener('click', (event) => {
+    const key = event.target.closest('button[data-join]')?.dataset.join
+    if (!key && event.target !== comparison) return
+    event.stopPropagation()
+    comparison.close()
+    if (key === 'v2' || key === 'fitted') choose(fromSwitch(key))
+  })
   const q = (s) => panel.querySelector(s)
   function update() {
     const active = state.renovated,
@@ -48,6 +74,7 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
       button('base', '原布局', !active) +
       button('fitted', '装修 1.0', active === true) +
       button('v2', '装修 2.0', active === 'v2') +
+      button('compare', '对比', null, 'join-compare') +
       (active
         ? '<i></i>' +
           (active === 'v2' ? button('camera', c.deskView ? '看床头' : '看书桌') : '') +
@@ -134,7 +161,7 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
       <b>床下抽屉 · 拉出 ${check.depth} cm</b>
       <p>床头净距 ${check.head.gap} cm，${check.headOK ? '可以拉开' : '抽屉受阻'}。床尾净距 ${check.foot.gap} cm，${check.footOK ? '拉开后余 ' + round(check.foot.gap - check.depth) + ' cm' : '抽屉受阻'}。</p>
       ${v2 ? '<p>2.0 默认朝过道拉出。CALISTA 的活动抽屉可换边，其他床架请先核实。取物时先挪开椅子。</p>' : ''}
-      ${check.footOK ? button('tray', v2 && check.headOK ? '试拉两格抽屉' : '试拉床尾抽屉') : ''}</div>`
+      ${check.footOK || check.headOK ? button('tray', check.footOK && check.headOK ? '试拉两格抽屉' : check.headOK ? '试拉床头抽屉' : '试拉床尾抽屉') : ''}</div>`
       : ''
     panel.classList.toggle('review-v2', v2)
     panel.innerHTML = `<div class="join-head"><h2 id="fit-title">${v2 ? '中房 2.0 · 木作与净距' : '中房 · 木作与风扇'}</h2>${button('done', '关闭')}</div>
@@ -189,6 +216,7 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
     if (blocked() && !panel.open) return toast('请先完成或取消当前修改')
     const c = state.cabinet
     if (['base', 'fitted', 'v2'].includes(key)) return choose(fromSwitch(key))
+    if (key === 'compare') return compare()
     if (key === 'camera') {
       c.deskView = !c.deskView
       return resetScene(c.opened, c.fan, false)
@@ -237,9 +265,10 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
   return {
     update,
     choose,
+    compare,
     review,
     get open() {
-      return panel.open
+      return panel.open || comparison.open
     },
   }
 }

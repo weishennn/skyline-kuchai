@@ -287,6 +287,7 @@ async function refresh() {
       controls()
       $('#waiting').hidden = true
       if (!view.has3d) toast('3D unavailable on this device. Showing the floor plan.')
+      else if (state.room === 'second' && options.get('inspect') === 'compare') designs.compare()
       else if (state.renovated && options.get('inspect') === 'fan') designs.review()
       else if (options.has('walk')) setMode('walk')
     } else toast('Layout updated')

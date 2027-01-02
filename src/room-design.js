@@ -28,7 +28,6 @@ const mm = (n) => Math.round(n * 100) / 100
 export function fittedRoom(items) {
   const saved = items.filter((i) => bedroom(i) && !i.hidden)
   const bed = saved.find((i) => i.key === 'queen' && i.w === 157 && i.d === 193 && isDrawerBed(i))
-  const cooling = saved.find((i) => i.key === 'custom' && i.detail === 'Split AC · indoor unit')
   const at = (n, key, x, z, r, patch) =>
     make(key, 'second', west + x, north + z, r, {
       ...patch,
@@ -39,7 +38,8 @@ export function fittedRoom(items) {
   const w = 3 * 30.48,
     d = 2 * 30.48
   return [
-    at(0, 'custom', 11.5, 167.78418731590065, 90, {
+    // Assume the centre of the 320 cm left wall until measured on site.
+    at(0, 'custom', 11.5, (south - north) / 2, 90, {
       name: 'Air conditioner · 冷气',
       detail: 'Split AC · indoor unit',
       y: 225,
@@ -48,7 +48,6 @@ export function fittedRoom(items) {
       h: 29,
       color: '#f4f3ee',
       gift: true,
-      ...(cooling && cooling.x === 349.5 && cooling.z > 220 && cooling.z < 223 ? { z: cooling.z } : {}),
     }),
     at(1, 'queen', 163.5, 78.5, 270, {
       name: bed?.name || 'Queen · 双抽屉储物床',
@@ -176,6 +175,17 @@ export function joineryRun(items) {
   const left = (i) => i?.r === 90 && Math.abs(box(i)[0] - west) < 0.2
   const end = head && box(head)[3]
   const top = head && head.y + head.h
+  // The window reveal is 3 cm in the saved room. The upper unit can sit
+  // flush with the end wall while the bed and low unit stay clear of it.
+  // Use a scribed end panel for up to one snap increment, never relocate
+  // the furniture or the air conditioner to achieve the join.
+  const reveal = head && loft ? box(head)[1] - box(loft)[1] : 0
+  const free = (x1, z1, x2, z2, y1, y2) =>
+    !items.some((i) => {
+      if (!bedroom(i) || i.hidden || i.y >= y2 || i.y + i.h <= y1) return false
+      const [l, t, r, b] = box(i)
+      return Math.min(r, x2) - Math.max(l, x1) > 0.01 && Math.min(b, z2) - Math.max(t, z1) > 0.01
+    })
   const seam =
     left(head) &&
     left(robe) &&
@@ -183,15 +193,34 @@ export function joineryRun(items) {
     robe.h >= head.h &&
     Math.abs(robe.d - head.d) < 0.2 &&
     box(robe)[1] >= end &&
-    box(robe)[1] - end <= 3
+    box(robe)[1] - end <= 6 &&
+    free(west, end, west + head.d, box(robe)[1], robe.y, robe.y + robe.h)
+  // Beyond a small reveal, use the actual supported overlap rather than
+  // extending a filler or making the entire wall disappear.
+  const fillEnd =
+    left(head) &&
+    left(loft) &&
+    reveal > 0 &&
+    reveal <= 5.01 &&
+    free(west, box(loft)[1], west + loft.d, box(head)[1], head.y, top)
+  const overlapStart = head && loft ? (fillEnd ? box(loft)[1] : Math.max(box(head)[1], box(loft)[1])) : null
   const niche =
     left(head) &&
     left(loft) &&
-    box(loft)[1] >= box(head)[1] - 0.1 &&
+    box(loft)[3] - overlapStart >= Math.max(10, loft.w * 0.65) &&
     box(loft)[3] <= end &&
     loft.y - top >= 10 &&
-    loft.d <= head.d
-  const cap = seam && niche && robe.y + robe.h >= loft.y && box(robe)[1] - box(loft)[3] > 2
+    loft.d <= head.d &&
+    free(west, overlapStart, west + loft.d, box(loft)[3], top, loft.y)
+  const cap =
+    seam &&
+    niche &&
+    robe.y + robe.h >= loft.y &&
+    box(robe)[1] - box(loft)[3] > 2 &&
+    free(west, box(loft)[3], west + loft.d, end, top, robe.y + robe.h)
+  const start = niche ? overlapStart : null
+  const stop = niche ? (cap ? end : box(loft)[3]) : null
+  const filler = niche && fillEnd ? reveal : 0
   const study =
     desk?.r === 180 &&
     bridge?.r === 180 &&
@@ -210,7 +239,7 @@ export function joineryRun(items) {
     robe.h >= 155 &&
     robe.h <= 200 &&
     bridge.y + bridge.h >= 225
-  return { head, robe, loft, desk, bridge, seam, niche, cap, study, portal }
+  return { head, robe, loft, desk, bridge, seam, niche, cap, study, portal, start, stop, filler }
 }
 export function designURL(base, renovated) {
   if (!renovated) return base

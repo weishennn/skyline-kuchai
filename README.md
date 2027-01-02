@@ -6,13 +6,15 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Bedroom 2
 
+[Compare both fitted rooms](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&inspect=compare) at the same scale. The drawings use the saved furniture positions, including the current drawer side, and show counts after a hypothetical drawer swap. The AC is initially centred 160 cm from the window on the left wall in both renovation designs, subject to the developer's actual mounting point.
+
 Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second), [renovation 1.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated) and [renovation 2.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2). The room switch changes the view without saving. The three furniture lists are independent. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
 
 ### Renovation 2.0
 
 [Walk in](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&walk=second) or [check the wall elevation](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&inspect=fan). The window-side Queen faces right. Its upholstered storage headboard meets the 68 × 67 × 175 cm wardrobe at a 2 cm upright. A recessed shelf connects the upper cabinet. Matching timber trim continues over the door to the 160 × 60 cm desk and its upper cupboards. The sections remain editable. Moving or hiding them breaks the corresponding trim until they line up again.
 
-The 30 cm cut on each side of the desk corner increases the shortest entry gap from 44.6 to 65.8 cm. Walking uses the clipped shape. Placement uses the outside rectangle. Both drawers face the open aisle, as supported by the [CALISTA listing](https://www.furnituredirect.com.my/product/calista-queen-size-drawers-bed-base-white/). Check the 4 cm door margin, the air conditioner outlet and servicing space against the actual hardware before fabrication. The drawing assumes 270 cm height and a 225 cm mounting height to the bottom of the AC.
+The lit shelf spans the supported headboard run. A small window-end setback up to 5 cm uses an infill instead of moving either cabinet. The 30 cm cut on each side of the desk corner increases the shortest entry gap from 44.6 to 65.8 cm. Walking uses the clipped shape. Placement uses the outside rectangle. Both drawers face the open aisle, as supported by the [CALISTA listing](https://www.furnituredirect.com.my/product/calista-queen-size-drawers-bed-base-white/). Check the 4 cm door margin, the air conditioner outlet and servicing space against the actual hardware before fabrication. The drawing assumes 270 cm height and a 225 cm mounting height to the bottom of the AC.
 
 ### Renovation 1.0
 

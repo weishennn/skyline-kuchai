@@ -271,8 +271,8 @@ export function createView(stage, get) {
         model,
         {
           ...i,
-          ...(drawer?.footOK && drawer.bed === i
-            ? { showStorage: s.renovated === 'v2' && drawer.headOK ? true : 'foot' }
+          ...((drawer?.footOK || drawer?.headOK) && drawer.bed === i
+            ? { showStorage: drawer.headOK ? (drawer.footOK ? true : 'head') : 'foot' }
             : {}),
           original: catalog[i.key].slice(2, 5),
         },
@@ -282,7 +282,10 @@ export function createView(stage, get) {
     )
     if (shown.some(partOf)) {
       joineryLights(model, shown)
-      if (!s.trial) connectingPanels(model, shown, s.decor)
+      // Keep the rest of the built-ins assembled during a drag. Only the
+      // moving module is detached until its final placement is known.
+      const joining = s.trial && partOf(s.trial.item) ? shown.filter((i) => i.id !== s.trial.item.id) : shown
+      connectingPanels(model, joining, s.decor)
       if (design?.fan) trialFan(model, shown, design)
     }
     if (s.mode === 'walk' && s.decor) {
@@ -932,7 +935,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       case 'bed': {
         const accent = { second: '#897969', third: '#726e6a' }[i.room] || '#44413f'
         let drawers = ''
-        const foot =
+        const drawersCheck =
           s.renovated &&
           s.cabinet?.tray &&
           !s.trial &&
@@ -940,11 +943,11 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
           !s.shopping &&
           i.room === 'second' &&
           isDrawerBed(i) &&
-          drawerStudy(s.items)?.footOK
-        if ((i.showStorage || foot) && isDrawerBed(i)) {
+          drawerStudy(s.items)
+        if ((i.showStorage || drawersCheck) && isDrawerBed(i)) {
           const { sign, depth, trays } = drawerCheck(i, s.items)
           for (const { door, box, along } of trays) {
-            if (foot && along < 0 && !(s.renovated === 'v2' && drawerStudy(s.items)?.headOK)) continue
+            if (drawersCheck && !(along < 0 ? drawersCheck.headOK : drawersCheck.footOK)) continue
             const x = (sign * (i.w + depth)) / 2
             const edge = door ? '#b45518' : ink
             drawers += rect(x, along, depth, box.d, door ? '#ffdcac' : '#f5f4f1', 1.6, edge)

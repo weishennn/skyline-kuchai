@@ -45,18 +45,10 @@ export function elevation(items) {
   const join = [
     run.portal ? infill(0, 90, 152, 270, '#d3b899') : '',
     run.seam ? infill(south - box(robe)[1], south - box(head)[3], robe.y, robe.y + robe.h, '#b18a66') : '',
-    run.cap
-      ? infill(
-          south - box(head)[3],
-          south - box(loft)[3],
-          head.h + head.y,
-          robe.h + robe.y,
-          '#ebcfac',
-          '木格',
-        )
-      : '',
+    run.cap ? infill(south - run.stop, south - box(loft)[3], loft.y, robe.h + robe.y, '#c6a47d') : '',
+    run.filler ? infill(south - box(head)[1], south - run.start, head.y, head.y + head.h, '#bd986e') : '',
     run.niche
-      ? infill(south - box(loft)[3], south - box(loft)[1], head.y + head.h, loft.y, '#f3dfb9', '灯带层架')
+      ? infill(south - run.stop, south - run.start, head.y + head.h, loft.y, '#f3dfb9', '通长灯带层架')
       : '',
   ].join('')
   const wall = `<svg viewBox="-6 -6 332 295" role="img" aria-label="面向左墙的立面图，左边靠房门，右边靠窗" font-size="12" font-weight="600" fill="#373630"><rect x="0" y="0" width="320" height="270" fill="#f8f5ee" stroke="#a89c88"/>
@@ -66,6 +58,7 @@ export function elevation(items) {
     ${lateral > 0 ? arrow(south - box(ac)[1], 270 - ac.y - ac.h / 2, lateral, 0) : ''}
     <text x="2" y="285">房门</text><text x="318" y="285" text-anchor="end">窗边</text></svg>`
   const text = [
+    leftRun(ac) ? '冷气中心距窗墙 ' + round(ac.z - north) + ' cm（暂估）' : '',
     height !== null ? '柜顶到冷气底 ' + height + ' cm' : '',
     lateral !== null && lateral >= 0 ? '吊柜侧边距冷气 ' + lateral + ' cm' : '',
     doorGap !== null ? '衣柜距开门范围 ' + doorGap + ' cm' : '',

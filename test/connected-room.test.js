@@ -27,9 +27,10 @@ test('2.0 preserves the marked window coordinates, connects the cabinets and cle
   assert.deepEqual(box(run.loft), [338, 57, 373, 155])
   assert.equal(ac.x, 349.5)
   assert.equal(ac.y, 225)
+  assert.equal(ac.z, 214)
   assert.deepEqual(problems(room), [])
   const s = bedsideStudy(room)
-  assert.deepEqual([s.gap, s.plain, s.doorGap, s.height, s.lateral], [65.8, 44.6, 4, 50, 24.3])
+  assert.deepEqual([s.gap, s.plain, s.doorGap, s.height, s.lateral], [65.8, 44.6, 4, 50, 16.5])
   assert.ok(run.seam && run.niche && run.cap && run.study && run.portal)
   assert.match(elevation(room), /门顶饰板/)
   const pull = drawerStudy(room)
@@ -46,6 +47,23 @@ test('2.0 preserves the marked window coordinates, connects the cabinets and cle
   const st = { items: [] }
   changeDesign(st, 'v2')
   assert.equal(st.cabinet.deskView, true)
+})
+test('window-wall snaps and the saved 3 and 5 cm offsets retain the continuous bed wall', () => {
+  for (const z of [135.5, 137.5, 132.5]) {
+    const copy = structuredClone(room)
+    const { loft, head } = joineryRun(copy)
+    loft.z = 103
+    head.z = z
+    const before = structuredClone(copy)
+    const run = joineryRun(copy)
+    assert.ok(run.niche && run.cap && run.portal)
+    assert.equal(run.filler, z - 132.5)
+    assert.equal(run.start, 54)
+    assert.equal(run.stop, z + 78.5)
+    assert.equal(bedsideStudy(copy).lateral, 19.5)
+    assert.match(elevation(copy), /通长灯带层架/)
+    assert.deepEqual(copy, before)
+  }
 })
 test('removed or relocated pieces do not leave hanging infill', () => {
   const changed = structuredClone(room)

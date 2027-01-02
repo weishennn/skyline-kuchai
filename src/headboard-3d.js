@@ -68,19 +68,34 @@ function nightShelf(p) {
 export function headNiche(parent, width, depth, gap, decor = true) {
   if (!(width > 0 && depth > 0 && gap > 0)) return
   const p = group(parent)
-  p.scale.set(width / 98, gap / 52, depth / 35)
-  block(p, oak('#735036'), 0, 26, -16.6, 94, 48.4, 1.8)
-  reeding(p, 0, 26, -15.49, 75, 48.33)
-  for (const x of [-48, 48]) block(p, oak(), x, 26, 0, 2, 52, 35)
-  for (const y of [0.9, 51.1]) block(p, oak(), 0, y, 0, 94, 1.8, 35)
-  block(p, bronze, 0, 49.8, 12, 93, 0.8, 2.7)
-  block(p, lamp(), 0, 49.38, 11.9, 92, 0.2, 2.35)
-  const glow = new T.PointLight(0xffd196, 1050, 78, 1.64)
-  glow.position.set(0, 44, 2)
-  p.add(glow)
+  const span = Math.max(width, 98)
+  p.scale.set(width / span, gap / 52, depth / 35)
+  block(p, oak('#735036'), 0, 26, -16.6, span - 4, 48.4, 1.8)
+  reeding(p, 0, 26, -15.49, Math.floor((span - 4) / 1.25), 48.33)
+  for (const x of [-span / 2 + 1, span / 2 - 1]) block(p, oak(), x, 26, 0, 2, 52, 35)
+  for (const y of [0.9, 51.1]) block(p, oak(), 0, y, 0, span - 4, 1.8, 35)
+  block(p, bronze, 0, 49.8, 12, span - 5, 0.8, 2.7)
+  block(p, lamp(), 0, 49.38, 11.9, span - 6, 0.2, 2.35)
+  for (const x of span >= 140 ? [-0.27 * span, 0.27 * span] : [0]) {
+    const glow = new T.PointLight(0xffd196, 1020, 95, 1.64)
+    glow.position.set(x, 44, 2)
+    p.add(glow)
+  }
   if (!decor) return
   // A matte ceramic pair and a stone ring catch the soft downlight.
   const porcelain = '#e3d4bd'
+  if (span >= 140) {
+    // A small vertical book stack anchors the wardrobe end of the long shelf.
+    for (const [k, tone] of ['#918363', '#d6ceb8', '#f0e1cb', '#829080', '#744d36'].entries()) {
+      const h = [16, 22, 18, 18, 24][k],
+        x = -span / 2 + 10 + k * 3.4
+      block(p, tone, x, 1.8 + h / 2, -2, 3.3, h, 15, 0.25)
+      block(p, bronze, x, h - 2, 5.6, 2.1, 0.45, 0.15)
+    }
+    for (const [k, tone] of ['#ab9a87', '#f4edd9'].entries())
+      block(p, tone, span / 2 - 20, 3 + k * 2.4, 0, 24, 2.4, 15, 0.3)
+    cyl(p, oak('#875b42'), span / 2 - 20, 9.35, 0, 6.5, 5.5, 3.6)
+  }
   block(p, '#937256', -24, 3.4, -2, 23, 3.2, 10, 0.48)
   const art = mesh(p, ceramicRing, porcelain, -24, 16.45, -2)
   art.rotation.y = 0.17

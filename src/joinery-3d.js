@@ -197,7 +197,21 @@ export function fittedMesh(g, i, config, decor) {
   if (part === 'bridge') bridge(g, i, config, decor)
 }
 export function connectingPanels(parent, items, decor) {
-  const { head, robe, loft, desk, bridge, seam, niche, cap, study, portal } = joineryRun(items)
+  const {
+    head,
+    robe,
+    loft,
+    desk,
+    bridge,
+    seam,
+    niche,
+    cap,
+    study,
+    portal,
+    start,
+    stop,
+    filler: reveal,
+  } = joineryRun(items)
   const cutaway = (g, r) => {
     g.userData.trimFace = r
     return g
@@ -214,28 +228,24 @@ export function connectingPanels(parent, items, decor) {
     }
   }
   if (niche) {
-    const nicheRoot = cutaway(group(parent, loft.x, head.y + head.h, loft.z), 90)
+    if (reveal > 0.01) {
+      block(parent, oak, loft.x, head.y + head.h / 2, start + reveal / 2, loft.d, head.h, reveal)
+    }
+    const nicheRoot = cutaway(group(parent, loft.x, head.y + head.h, (start + stop) / 2), 90)
     nicheRoot.rotation.y = Math.PI / 2
-    headNiche(nicheRoot, loft.w, loft.d, loft.y - head.h - head.y, decor)
+    headNiche(nicheRoot, stop - start, loft.d, loft.y - head.h - head.y, decor)
   }
   if (cap) {
     const left = box(head)[3],
       right = box(loft)[3],
       width = left - right
-    const shelf = cutaway(group(parent, west, head.y + head.h, (left + right) / 2), 90)
-    const h = robe.h - head.h,
-      d = Math.min(32, loft.d)
-    block(shelf, oak, 1, h / 2, 0, 2, h, width)
-    block(shelf, oak, d / 2, h - 1, 0, d, 2, width)
-    block(shelf, oak, d / 2, 1, 0, d, 2, width)
-    block(shelf, mat(light, '', true), d - 2, h - 2.25, 0, 0.85, 0.5, width - 1)
-    for (let z = 1.5; z < width - 1; z += 1.6)
-      block(shelf, wood('#caa582'), 2.13, h / 2, z - width / 2, 0.43, h - 4, 1.05)
-    if (decor && h > 32 && width > 29) {
-      const p = group(shelf, 15, 2, 0)
-      p.rotation.y = Math.PI / 2
-      books(p, -10, 0, 0, 4)
-      ceramics(p, 7, 0, 1, 0.92)
+    const h = robe.y + robe.h - loft.y
+    if (h > 0.01 && width > 0.01) {
+      // Keep a single datum under the wall cabinet. The return steps up
+      // only above the light strip, below the AC outlet.
+      const fascia = cutaway(group(parent, west, loft.y, (left + right) / 2), 90)
+      block(fascia, oak, loft.d / 2, h / 2, 0, loft.d, h, width)
+      if (h > 4) block(fascia, brass, loft.d + 0.03, 1.75, 0, 0.08, 0.3, width)
     }
   }
   if (study) {

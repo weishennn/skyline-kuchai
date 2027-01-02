@@ -2508,6 +2508,7 @@ view.reset()
 view.updateScene()
 ui()
 function initialWalk() {
+  if (state.room === 'second' && params.get('inspect') === 'compare') return designs.compare()
   if (state.renovated && state.room === 'second' && params.get('inspect') === 'fan') return designs.review()
   if (params.get('angle') === '1' && view.has3d) {
     state.overhead = false
