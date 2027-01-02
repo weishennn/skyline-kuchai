@@ -1,5 +1,10 @@
 import { catalog, modelKey, problems, roomName } from './plan.js'
-import { fittedRoom } from './room-design.js'
+import { fittedRoom, headboardRoom } from './room-design.js'
+
+const variants = [
+  { key: 'builtins', offset: 400, seed: fittedRoom, label: '装修版' },
+  { key: 'builtins2', offset: 800, seed: headboardRoom, label: '装修版 2.0' },
+]
 
 export const validId = (value) =>
   typeof value === 'string' &&
@@ -31,7 +36,9 @@ export function identify(plan, revision = 0, start = 0) {
     return { ...item, uid }
   })
   const out = { ...plan, items }
-  if (Array.isArray(plan.builtins)) out.builtins = identify({ items: plan.builtins }, revision, 400).items
+  for (const { key, offset } of variants) {
+    if (Array.isArray(plan[key])) out[key] = identify({ items: plan[key] }, revision, offset).items
+  }
   return out
 }
 
@@ -59,8 +66,9 @@ function samePiece(a, b) {
 const byUid = (plan) => new Map(plan.items.map((i) => [i.uid, i]))
 export function sameLayout(a, b) {
   if (a === b) return true
-  if ((a?.builtins || b?.builtins) && !sameLayout({ items: a?.builtins }, { items: b?.builtins }))
-    return false
+  for (const { key } of variants) {
+    if ((a?.[key] || b?.[key]) && !sameLayout({ items: a?.[key] }, { items: b?.[key] })) return false
+  }
   if (
     !a?.items ||
     !b?.items ||
@@ -120,35 +128,33 @@ function describeChange(item, keys) {
 // Plans here are server snapshots. No object passed in is mutated. Resolve
 // just the disputed values, including when other changes are in the same save.
 export function mergePlans(base, mine, family) {
-  // Both rooms occupy the same physical coordinates. Reconcile them separately
-  // so a bed in the other design is never reported as an obstruction.
-  if ([base, mine, family].some((p) => Array.isArray(p?.builtins))) {
-    // Two tabs can independently open the unmodified design before its
-    // first save. Use that shared starting furniture for three-way merges.
+  // The alternatives share physical coordinates. Check collisions only within
+  // each room, then carry compatible edits into both conflict resolutions.
+  const sources = [base, mine, family]
+  const main = mergeFurniture(base, mine, family)
+  if (!main.plan && !main.ours) return main
+  const ours = { ...(main.plan || main.ours) }
+  const theirs = { ...(main.plan || main.theirs) }
+  const issues = main.issue ? [main.issue] : []
+  for (const { key, seed, label } of variants) {
+    if (!sources.some((p) => Array.isArray(p[key]))) continue
+    // If two tabs edited the same design independently before its first
+    // save, compare each against its deterministic starting furniture.
     const baseline =
-      base?.builtins ??
-      (base?.items && mine?.builtins && family?.builtins
-        ? fittedRoom(base.items).map(({ id, form, ...item }) => ({ ...item, uid: id }))
+      base[key] ??
+      (mine[key] && family[key]
+        ? seed(base.items).map(({ id, form, ...item }) => ({ ...item, uid: id }))
         : [])
-    const split = [base, mine, family].map((p) => {
-      const { builtins, ...main } = p || {}
-      return [main, { ...main, items: builtins ?? baseline }]
-    })
-    const main = mergePlans(...split.map((p) => p[0]))
-    const second = mergePlans(...split.map((p) => p[1]))
-    const link = (m, s) => ({ ...m, builtins: s.items })
-    if (main.plan && second.plan) return { plan: link(main.plan, second.plan) }
-    const issue = [main.issue, second.issue && 'Bedroom 2 · 装修版 · ' + second.issue]
-      .filter(Boolean)
-      .join('\n')
-    if ((main.plan || main.ours) && (second.plan || second.ours))
-      return {
-        issue,
-        ours: link(main.plan || main.ours, second.plan || second.ours),
-        theirs: link(main.plan || main.theirs, second.plan || second.theirs),
-      }
-    return { issue }
+    const room = mergeFurniture(...sources.map((p) => ({ ...p, items: p[key] ?? baseline })))
+    if (room.issue) issues.push('Bedroom 2 · ' + label + ' · ' + room.issue)
+    if (!room.plan && !room.ours) return { issue: issues.join('\n') }
+    ours[key] = (room.plan || room.ours).items
+    theirs[key] = (room.plan || room.theirs).items
   }
+  return issues.length ? { issue: issues.join('\n'), ours, theirs } : { plan: theirs }
+}
+
+function mergeFurniture(base, mine, family) {
   const whole = { issue: 'A layout was replaced or the older version has no matching furniture IDs.' }
   if (
     ![base, mine, family].every(

@@ -1,4 +1,5 @@
 import { walkDoorRects } from './doors.js'
+import { cutDistanceSquared, deskCorner } from './desk-corner.js'
 import { studio, box, furnished, roomIds, rects, walls } from './plan.js'
 
 // Coordinates are in cm. A standing walker is approximated by a vertical cylinder.
@@ -47,11 +48,21 @@ export function roomAt(x, z) {
 }
 
 function furniture(items) {
-  return items.filter(({ hidden, y = 0, h }) => !hidden && y < height && y + h > 0).map(box)
+  return items
+    .filter(({ hidden, y = 0, h }) => !hidden && y < height && y + h > 0)
+    .map((item) => {
+      const r = box(item)
+      const cut = deskCorner(item)
+      return cut ? { bounds: r, cut } : r
+    })
 }
 
 function clear(x, z, solids) {
-  for (const r of solids) if (distanceSquared(x, z, r) < radius * radius) return false
+  for (const r of solids) {
+    const d = distanceSquared(x, z, r.bounds ?? r)
+    if (d >= radius * radius) continue
+    if (!r.cut || cutDistanceSquared(r.cut, x, z, d) < radius * radius) return false
+  }
   return true
 }
 
@@ -121,7 +132,9 @@ export function walkStart(room = 'all', items = [], layout = '', builtIn = false
   }
   const [targetX, targetZ] =
     builtIn && room === 'second'
-      ? [374, 92]
+      ? builtIn === 'v2'
+        ? [567, 267]
+        : [374, 92]
       : furnished(layout) && staged[room]
         ? staged[room]
         : room === 'master' && layout === 'aisle'

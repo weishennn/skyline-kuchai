@@ -124,7 +124,15 @@ import { departments, market, selection, previewBar } from './shopping-ui.js'
 import { wardrobeId } from './wardrobe-panel.js'
 import { wardrobeSpace, closetBed } from './wardrobe.js'
 import { createAccess } from './access.js'
-import { packDesign, restoreDesign, changeDesign, designURL, carpentryDefault } from './room-design.js'
+import {
+  packDesign,
+  restoreDesign,
+  changeDesign,
+  designURL,
+  carpentryDefault,
+  requestedDesign,
+  fromSwitch,
+} from './room-design.js'
 import { roomSwitch } from './room-switch.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
@@ -360,13 +368,18 @@ function restore(data) {
     })
   }
   const valid = items.map(readItem)
-  const other = parsed.builtins
-  if (
-    other !== undefined &&
-    (!Array.isArray(other) || other.length > 302 || other.some((i) => i.room !== 'second'))
+  function readRoom(other) {
+    if (other === undefined) return
+    if (!Array.isArray(other) || other.length > 302 || other.some((i) => i?.room !== 'second'))
+      throw Error('Invalid second bedroom')
+    return safeItems(other.map(readItem))
+  }
+  restoreDesign(
+    state,
+    safeItems(withScreens(valid, version)),
+    readRoom(parsed.builtins),
+    readRoom(parsed.builtins2),
   )
-    throw Error('Invalid second bedroom')
-  restoreDesign(state, safeItems(withScreens(valid, version)), other && safeItems(other.map(readItem)))
   state.dirty = !!parsed.dirty
   state.layout = layout
   state.selected = null
@@ -1374,7 +1387,13 @@ function openPop(kind, el) {
         .map((id) =>
           id === 'second' && !shoppingTrial && !studyPreview
             ? menu('roomDesign:base', 'DoorOpen', 'Bedroom 2 · 原布局', s.room === id && !s.renovated) +
-              menu('roomDesign:fitted', 'Layers', 'Bedroom 2 · 装修版', s.room === id && s.renovated)
+              menu(
+                'roomDesign:fitted',
+                'Layers',
+                'Bedroom 2 · 装修版 1.0',
+                s.room === id && s.renovated === true,
+              ) +
+              menu('roomDesign:v2', 'Layers', 'Bedroom 2 · 装修版 2.0', s.room === id && s.renovated === 'v2')
             : menu('room:' + id, 'DoorOpen', roomName(id), s.room === id),
         )
         .join('')
@@ -1874,7 +1893,7 @@ function action(value, el) {
       changeRoom(id)
       break
     case 'roomDesign':
-      designs.choose(id === 'fitted')
+      designs.choose(fromSwitch(id))
       break
     case 'info':
       sourceInfo()
@@ -2478,8 +2497,8 @@ state.onDraw = (drawn) => {
 const initialRoom = params.get('room') || document.body.dataset.startRoom
 if (roomIds.includes(initialRoom) || initialRoom === 'all') state.room = initialRoom
 else state.room = 'all'
-if (params.get('layout') === 'renovated' && !studyPreview) {
-  changeDesign(state, true)
+if (requestedDesign(params.get('layout')) && !studyPreview) {
+  changeDesign(state, requestedDesign(params.get('layout')))
   if (!initialRoom) state.room = 'second'
   state.overhead = false
 }

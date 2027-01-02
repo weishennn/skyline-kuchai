@@ -70,14 +70,15 @@ export async function readTour(previous = null, send = fetch) {
       throw Error('Invalid plan')
     if (previous !== null && revision <= previous) return null
     const out = { revision, layout: plan.layout, items: plan.items.map(piece) }
-    if (plan.builtins !== undefined) {
-      if (
-        !Array.isArray(plan.builtins) ||
-        plan.builtins.length > 302 ||
-        plan.builtins.some((i) => i.room !== 'second')
-      )
+    for (const [key, offset] of [
+      ['builtins', 400],
+      ['builtins2', 800],
+    ]) {
+      const variant = plan[key]
+      if (variant === undefined) continue
+      if (!Array.isArray(variant) || variant.length > 302 || variant.some((i) => i?.room !== 'second'))
         throw Error('Invalid room')
-      out.builtins = plan.builtins.map((i, n) => piece(i, n + 400))
+      out[key] = variant.map((i, n) => piece(i, n + offset))
     }
     return out
   } finally {

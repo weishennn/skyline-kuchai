@@ -5,6 +5,10 @@ export const joinery = {
   robe: 'Fitted · wardrobe',
   desk: 'Fitted · writing desk',
   bridge: 'Fitted · wall cupboard',
+  head: 'Fitted · headboard',
+  loft: 'Fitted · head loft',
+  lowRobe: 'Fitted · low wardrobe',
+  angled: 'Fitted · angled desk',
 }
 export const partOf = (i) => i?.key === 'custom' && Object.keys(joinery).find((k) => joinery[k] === i.detail)
 export const [west, north, east, south] = rects('second')[0]
@@ -85,52 +89,141 @@ export function fittedRoom(items) {
     at(5, 'office', 141, 235, 0, { name: '书桌椅 · 米灰', w: 48, d: 48, h: 84, color: '#b29a81' }),
   ]
 }
+// User's window bed has its head against the left wall. Drawer L exposes
+// storage to the aisle at this rotation, subject to the actual frame handing.
+export function headboardRoom(items = []) {
+  const [ac, bed, , , bridge, chair] = fittedRoom(items)
+  const id = (n) => 'ac543180-3c8e-45db-aafc-60b07841741' + n
+  const at = (n, part, name, x, z, w, d, h, y = 0, r = 90, color = '#e9e0d0') =>
+    make('custom', 'second', west + x, north + z, r, {
+      id: id(n),
+      detail: joinery[part],
+      name,
+      w,
+      d,
+      h,
+      y,
+      color,
+      hidden: false,
+      parked: false,
+    })
+  const room = [
+    { ...ac, id: id(0) },
+    { ...bed, id: id(1), r: 90, z: north + 81.5, detail: bed.detail.replace('Drawer R', 'Drawer L') },
+    at(2, 'head', '软包床头 · 储物矮柜', 33.5, 81.5, 157, 67, 110, 0, 90, '#bd9977'),
+    at(3, 'loft', '床头上柜 · 靠窗推拉', 17.5, 52, 98, 35, 108, 162),
+    at(4, 'lowRobe', '床头连柜 · 推拉衣柜', 33.5, 196, 68, 67, 175),
+    at(5, 'angled', '斜角悬浮书桌 · 橡木', 180, 290, 160, 60, 75, 0, 180, '#bf9972'),
+    { ...bridge, id: id(6) },
+    { ...chair, id: id(7), x: west + 190 },
+  ]
+  return room
+}
+export const requestedDesign = (name) => (name === 'renovated2' ? 'v2' : name === 'renovated')
+export const designParam = (active) => (active === 'v2' ? 'renovated2' : active ? 'renovated' : '')
+export const fromSwitch = (name) => (name === 'v2' ? 'v2' : name === 'fitted')
 // Only Bedroom 2 is swapped. The rest of the apartment always shares one set
 // of furniture. The inactive room never becomes Storage, a collision or a link
 // visible in the wrong room. Switching itself is a local camera choice.
 export function changeDesign(state, active) {
-  if (!!state.renovated === active) return
-  const current = state.items.filter(bedroom)
-  const other = state.reserve ?? fittedRoom(current)
-  state.items = state.items.filter((i) => !bedroom(i)).concat(other)
-  state.reserve = current
+  if ((state.renovated || false) === active) return
+  const { items, builtins, builtins2 } = packDesign(state)
+  const base = items.filter(bedroom)
+  const next =
+    active === 'v2' ? (builtins2 ?? headboardRoom(base)) : active ? (builtins ?? fittedRoom(base)) : base
+  state.items = items.filter((i) => !bedroom(i)).concat(next)
+  state.reserve = active ? base : null
+  state.fitted = active === true ? null : builtins
+  state.headboard = active === 'v2' ? null : builtins2
   state.renovated = active
-  state.cabinet = carpentryDefault()
+  state.cabinet = { ...carpentryDefault(), deskView: active === 'v2' }
   state.selected = null
 }
-export function restoreDesign(state, items, builtins) {
-  const active = !!state.renovated
+export function restoreDesign(state, items, builtins, builtins2) {
+  const active = state.renovated
   const cabinet = state.cabinet
   state.items = items
-  state.reserve = builtins ?? null
+  state.reserve = null
+  state.fitted = builtins
+  state.headboard = builtins2
   state.renovated = false
   if (active) {
-    changeDesign(state, true)
-    if (cabinet) state.cabinet = cabinet
+    changeDesign(state, active)
+    if (cabinet) state.cabinet = { ...state.cabinet, ...cabinet }
   }
 }
 export function packDesign(state) {
-  if (!state.renovated) return { items: state.items, ...(state.reserve ? { builtins: state.reserve } : {}) }
+  const fitted = state.renovated === true ? state.items.filter(bedroom) : state.fitted
+  const head = state.renovated === 'v2' ? state.items.filter(bedroom) : state.headboard
   return {
-    items: state.items.filter((i) => !bedroom(i)).concat(state.reserve),
-    builtins: state.items.filter(bedroom),
+    items: state.renovated ? state.items.filter((i) => !bedroom(i)).concat(state.reserve) : state.items,
+    ...(fitted ? { builtins: fitted } : {}),
+    ...(head ? { builtins2: head } : {}),
   }
 }
 export function designItem(items, part) {
   return items.find((i) => bedroom(i) && !i.hidden && partOf(i) === part)
 }
+// Only join modules that still meet after an edit. A moved or removed
+// cabinet cannot leave a floating rail across the room or an AC opening.
+export function joineryRun(items) {
+  const get = (k) => designItem(items, k)
+  const head = get('head'),
+    loft = get('loft'),
+    robe = get('lowRobe'),
+    desk = get('angled'),
+    bridge = get('bridge')
+  const left = (i) => i?.r === 90 && Math.abs(box(i)[0] - west) < 0.2
+  const end = head && box(head)[3]
+  const top = head && head.y + head.h
+  const seam =
+    left(head) &&
+    left(robe) &&
+    head.y === robe.y &&
+    robe.h >= head.h &&
+    Math.abs(robe.d - head.d) < 0.2 &&
+    box(robe)[1] >= end &&
+    box(robe)[1] - end <= 3
+  const niche =
+    left(head) &&
+    left(loft) &&
+    box(loft)[1] >= box(head)[1] - 0.1 &&
+    box(loft)[3] <= end &&
+    loft.y - top >= 10 &&
+    loft.d <= head.d
+  const cap = seam && niche && robe.y + robe.h >= loft.y && box(robe)[1] - box(loft)[3] > 2
+  const study =
+    desk?.r === 180 &&
+    bridge?.r === 180 &&
+    Math.abs(desk.x - bridge.x) < 0.2 &&
+    Math.abs(box(desk)[3] - box(bridge)[3]) < 0.2 &&
+    Math.abs(desk.w - bridge.w) < 0.2 &&
+    bridge.y > desk.y + desk.h
+  // Shallow cladding returns around the jamb only when both built-ins
+  // are in their wall positions. The opening itself stays unobstructed.
+  const portal =
+    cap &&
+    study &&
+    Math.abs(box(desk)[3] - south) < 0.2 &&
+    Math.abs(box(desk)[0] - west - 100) < 0.2 &&
+    Math.abs(box(robe)[3] - north - 230) < 0.2 &&
+    robe.h >= 155 &&
+    robe.h <= 200 &&
+    bridge.y + bridge.h >= 225
+  return { head, robe, loft, desk, bridge, seam, niche, cap, study, portal }
+}
 export function designURL(base, renovated) {
   if (!renovated) return base
   const u = new URL(base)
   u.searchParams.set('room', 'second')
-  u.searchParams.set('layout', 'renovated')
+  u.searchParams.set('layout', designParam(renovated))
   return u.href
 }
 export function isSlider(part, style) {
-  return style === 'slide' || (part === 'robe' && style !== 'hinge')
+  return part === 'loft' || part === 'lowRobe' || style === 'slide' || (part === 'robe' && style !== 'hinge')
 }
 export function countDoors(part, style) {
-  return part === 'robe' ? 2 : style === 'slide' ? 4 : 5
+  return part === 'bridge' ? (style === 'slide' ? 4 : 5) : 2
 }
 // The tip of a hinged leaf sweeps a quarter circle. Work in the cabinet's
 // local axes to handle both runs, including edits and arbitrary 90° turns.
@@ -168,9 +261,9 @@ export function fanStudy(items, config = carpentryDefault()) {
   const [x, z] = center
   const wall = round(Math.min(x - west, east - x, z - north, south - z) - radius)
   const parts = {}
-  for (const part of ['robe', 'bridge']) {
+  for (const part of ['robe', 'loft', 'bridge']) {
     const piece = designItem(items, part)
-    if (!piece) continue
+    if (!piece || piece.y > 240 || piece.y + piece.h < 240) continue
     const [a, b, c, d] = box(piece)
     const distance = Math.hypot(x - Math.min(c, Math.max(a, x)), z - Math.min(d, Math.max(b, z)))
     const sw = arcs(piece, 'hinge')
@@ -180,7 +273,21 @@ export function fanStudy(items, config = carpentryDefault()) {
     const slider = isSlider(part, doors)
     parts[part] = { piece, slide, hinge, slider, clear: slider ? slide : hinge, arcs: slider ? [] : sw }
   }
-  return { center, radius, wall, parts }
+  const unit = items.find(
+    (i) =>
+      bedroom(i) &&
+      !i.hidden &&
+      i.key === 'custom' &&
+      i.detail === 'Split AC · indoor unit' &&
+      i.y <= 240 &&
+      i.y + i.h >= 240,
+  )
+  let acGap = null
+  if (unit) {
+    const [a, b, c, d] = box(unit)
+    acGap = round(Math.hypot(Math.max(0, a - x, x - c), Math.max(0, b - z, z - d)) - radius)
+  }
+  return { center, radius, wall, parts, acGap }
 }
 export function drawerStudy(items) {
   const bed = items.find((i) => bedroom(i) && !i.hidden && isDrawerBed(i))

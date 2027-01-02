@@ -119,7 +119,16 @@ export function createTour(state, view, { leave, toast, closePop }) {
     const home = furnished(state.layout)
     const angles = {
       master: studio(state.layout) ? 3.35 : home || state.layout === 'aisle' ? 0 : 7,
-      second: state.renovated ? 145 : home ? (state.layout === 'entry' ? 35 : 17) : 0,
+      second:
+        state.renovated === 'v2'
+          ? -68
+          : state.renovated
+            ? 145
+            : home
+              ? state.layout === 'entry'
+                ? 35
+                : 17
+              : 0,
       third: home ? 210 : 197,
       living: home ? 4 : 0,
       dining: home ? -20 : 0,
@@ -141,7 +150,7 @@ export function createTour(state, view, { leave, toast, closePop }) {
       pitch:
         ({
           master: studio(state.layout) ? -8.5 : -19,
-          second: state.renovated ? -7 : -25,
+          second: state.renovated === 'v2' ? -5 : state.renovated ? -7 : -25,
           third: -28,
           living: -17,
           dining: -22,

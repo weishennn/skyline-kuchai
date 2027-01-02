@@ -26,7 +26,7 @@ import { pinchPair, shortLandscape } from './mobile.js'
 import { dimensionOverlay } from './dimensions.js'
 import { roomIds, roomName } from './plan.js'
 import { roomSwitch } from './room-switch.js'
-import { restoreDesign, changeDesign, carpentryDefault } from './room-design.js'
+import { restoreDesign, changeDesign, carpentryDefault, requestedDesign, fromSwitch } from './room-design.js'
 
 const $ = (q) => document.querySelector(q)
 const icons = {
@@ -63,13 +63,13 @@ const dialog = $('dialog')
 const options = new URLSearchParams(location.search)
 const start = options.get('walk') || options.get('room')
 const state = {
-  renovated: options.get('layout') === 'renovated',
+  renovated: requestedDesign(options.get('layout')),
   cabinet: carpentryDefault(),
   mode: '3d',
-  room: roomIds.includes(start) ? start : options.get('layout') === 'renovated' && !start ? 'second' : 'all',
+  room: roomIds.includes(start) ? start : requestedDesign(options.get('layout')) && !start ? 'second' : 'all',
   layout: 'shell',
   items: [],
-  overhead: options.get('layout') !== 'renovated',
+  overhead: !requestedDesign(options.get('layout')),
   dimensions: false,
   wall: 'auto',
   decor: true,
@@ -149,7 +149,7 @@ function modal(rooms) {
         .filter((id) => !walking() || id !== 'ledge')
         .map((id) =>
           id === 'second' && !walking()
-            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated}" data-layout="fitted">Bedroom 2 · 装修版</button>`
+            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated === true}" data-layout="fitted">Bedroom 2 · 装修版 1.0</button><button aria-current="${current === id && state.renovated === 'v2'}" data-layout="v2">Bedroom 2 · 装修版 2.0</button>`
             : `<button aria-current="${current === id}" data-room="${id}">${roomName(id)}</button>`,
         )
         .join('') +
@@ -169,7 +169,7 @@ document.addEventListener('click', (e) => {
   if (cmd === 'retry') return refresh()
   if (revision === null) return
   if (mode) return setMode(mode)
-  if (b.dataset.layout) return designs.choose(b.dataset.layout === 'fitted')
+  if (b.dataset.layout) return designs.choose(fromSwitch(b.dataset.layout))
   if (room) return choose(room)
   switch (cmd) {
     case 'rooms':
@@ -279,7 +279,7 @@ async function refresh() {
     if (!data || walking() || touches.size || designs.open) return
     const first = revision === null
     state.layout = data.layout
-    restoreDesign(state, data.items, data.builtins)
+    restoreDesign(state, data.items, data.builtins, data.builtins2)
     view.updateScene()
     revision = data.revision
     if (first) {

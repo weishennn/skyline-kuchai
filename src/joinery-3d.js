@@ -1,7 +1,9 @@
 import * as T from 'three'
+import { headboardMesh, headNiche } from './headboard-3d.js'
 import { group, block, mat, cyl, mesh } from './models.js'
 import { potPlant } from './styling.js'
-import { partOf, isSlider, countDoors, fanStudy } from './room-design.js'
+import { partOf, isSlider, countDoors, fanStudy, joineryRun, west, south } from './room-design.js'
+import { box } from './plan.js'
 
 // Dimensions are local cm. Cabinet fronts face +Z. The two upper runs use
 // exactly the same pivot positions and panel counts as the plan sweep test.
@@ -108,16 +110,35 @@ function wardrobe(g, i, scene, decor) {
   faces(g, i, 'robe', 10, 197, w - 2, d, scene, true)
   faces(g, i, 'robe', 209, 55.7, w, d, scene)
 }
-function desk(g, i, decor) {
+// One shared slab shape. Local +X,+Z is the entry corner after a half turn.
+const profile = new T.Shape()
+profile.moveTo(-80, -30)
+profile.lineTo(50, -30)
+profile.lineTo(80, 0)
+profile.lineTo(80, 30)
+profile.lineTo(-80, 30)
+profile.closePath()
+const cutSlab = new T.ExtrudeGeometry(profile, { depth: 4, bevelEnabled: false }).rotateX(-Math.PI / 2)
+const coord = cutSlab.getAttribute('position'),
+  uv = cutSlab.getAttribute('uv')
+for (let v = 0; v < coord.count; v++) uv.setXY(v, coord.getX(v) / 160 + 0.5, coord.getZ(v) / 60 + 0.5)
+function desk(g, i, decor, angled = false) {
   g.scale.set(i.w / 160, i.h / 75, i.d / 60)
-  block(g, wood(i.color), 0, 73, 0, 160, 4, 60, 0.44)
-  block(g, wood('#936b4f'), 0, 70.3, -4, 158, 1.4, 52, 0.2)
-  block(g, wood(i.color), 78.9, 35.5, 0, 2.2, 71, 60, 0.28)
+  if (angled) {
+    mesh(g, cutSlab, wood(i.color), 0, 71, 0)
+    block(g, wood('#936b4f'), -15, 70.3, -4, 126, 1.4, 52, 0.2)
+    block(g, wood(i.color), 78.9, 35.5, -15, 2.2, 71, 30, 0.25)
+    block(g, outline, 64.94, 73, 14.94, 42.2, 0.38, 0.17).rotation.y = Math.PI / 4
+  } else {
+    block(g, wood(i.color), 0, 73, 0, 160, 4, 60, 0.44)
+    block(g, wood('#936b4f'), 0, 70.3, -4, 158, 1.4, 52, 0.2)
+    block(g, wood(i.color), 78.9, 35.5, 0, 2.2, 71, 60, 0.28)
+  }
   block(g, wood('#976e50'), 0, 61, -27.6, 159, 18, 4.8, 0.3)
-  block(g, outline, 0, 73, 29.91, 157, 0.38, 0.17)
+  block(g, outline, angled ? -15 : 0, 73, 29.91, angled ? 129 : 157, 0.38, 0.17)
   if (!decor) return
   // Shallow monitor base and the actual open knee space, without a pedestal.
-  const work = group(g, 28, 75, 0)
+  const work = group(g, angled ? -10 : 28, 75, 0)
   block(work, dark, 0, 0.8, -12, 25, 1.6, 16, 0.7)
   block(work, dark, 0, 12, -14, 5, 24, 3, 0.42)
   block(work, '#242725', 0, 28.6, -13.2, 63, 37, 3, 0.9)
@@ -130,8 +151,10 @@ function desk(g, i, decor) {
   cyl(work, '#584339', 41, 10.02, 2, 3.48, 0.2)
   cyl(g, dark, 61, 75.12, -24, 2.7, 0.28)
   greenery(g, -61, 75, -5, 0.53)
-  books(g, -44, 75, -19, 6)
-  for (let n = 0; n < 2; n++) block(g, paper[n + 1], -39, 76.1 + n * 2.2, 9, 24, 2, 17, 0.4).rotation.y = 0.12
+  books(g, angled ? 46 : -44, 75, -19, 6)
+  for (let n = 0; n < 2; n++)
+    block(g, paper[n + 1], angled ? 50 : -39, 76.1 + n * 2.2, angled ? -1 : 9, 24, 2, 17, 0.4).rotation.y =
+      0.12
 }
 function bridge(g, i, config, decor) {
   g.scale.set(i.w / 160, i.h / 115, i.d / 32)
@@ -167,11 +190,90 @@ function bridge(g, i, config, decor) {
 }
 export function fittedMesh(g, i, config, decor) {
   const part = partOf(i)
+  if (['head', 'loft', 'lowRobe'].includes(part)) headboardMesh(g, i, part, config, decor)
+  if (part === 'angled') desk(g, i, decor, true)
   if (part === 'robe') wardrobe(g, i, config, decor)
   if (part === 'desk') desk(g, i, decor)
   if (part === 'bridge') bridge(g, i, config, decor)
 }
+export function connectingPanels(parent, items, decor) {
+  const { head, robe, loft, desk, bridge, seam, niche, cap, study, portal } = joineryRun(items)
+  const cutaway = (g, r) => {
+    g.userData.trimFace = r
+    return g
+  }
+  const oak = wood('#bb9470')
+  if (seam) {
+    const end = box(head)[3],
+      span = box(robe)[1] - end,
+      depth = head.d
+    if (span > 0.01) {
+      const filler = group(parent, west, robe.y, end + span / 2)
+      block(filler, '#554334', (depth - 4) / 2, 2.5, 0, depth - 4, 5, span)
+      block(filler, oak, depth / 2, (robe.h + 5) / 2, 0, depth, robe.h - 5, span)
+    }
+  }
+  if (niche) {
+    const nicheRoot = cutaway(group(parent, loft.x, head.y + head.h, loft.z), 90)
+    nicheRoot.rotation.y = Math.PI / 2
+    headNiche(nicheRoot, loft.w, loft.d, loft.y - head.h - head.y, decor)
+  }
+  if (cap) {
+    const left = box(head)[3],
+      right = box(loft)[3],
+      width = left - right
+    const shelf = cutaway(group(parent, west, head.y + head.h, (left + right) / 2), 90)
+    const h = robe.h - head.h,
+      d = Math.min(32, loft.d)
+    block(shelf, oak, 1, h / 2, 0, 2, h, width)
+    block(shelf, oak, d / 2, h - 1, 0, d, 2, width)
+    block(shelf, oak, d / 2, 1, 0, d, 2, width)
+    block(shelf, mat(light, '', true), d - 2, h - 2.25, 0, 0.85, 0.5, width - 1)
+    for (let z = 1.5; z < width - 1; z += 1.6)
+      block(shelf, wood('#caa582'), 2.13, h / 2, z - width / 2, 0.43, h - 4, 1.05)
+    if (decor && h > 32 && width > 29) {
+      const p = group(shelf, 15, 2, 0)
+      p.rotation.y = Math.PI / 2
+      books(p, -10, 0, 0, 4)
+      ceramics(p, 7, 0, 1, 0.92)
+    }
+  }
+  if (study) {
+    const y = desk.y + desk.h,
+      h = bridge.y - y,
+      w = desk.w,
+      d = Math.min(bridge.d, desk.d * 0.5)
+    const panel = cutaway(group(parent, desk.x, y, box(desk)[3]), 180)
+    panel.rotation.y = Math.PI
+    block(panel, mat('#d1bfaa', 'fabric'), 0, h / 2, 1, w, h, 2)
+    for (const s of [-1, 1]) block(panel, oak, s * (w / 2 - 1), h / 2, d / 2, 2, h, d)
+    for (let n = 0; n < 12; n++) block(panel, oak, w / 2 - 3 - n * 1.35, h / 2, 2.34, 0.9, h, 0.7)
+    strip(panel, 0, h - 0.64, 4, w - 5)
+  }
+  if (portal) {
+    // Connect the end gable to the desk with a timber return above the
+    // door. No floor cabinet, track or overhead storage crosses the entry.
+    const back = cutaway(group(parent, west, 0, south), 180)
+    const left = cutaway(group(parent, west, 0, south), 90)
+    block(left, oak, 0.65, 211, -45, 1.3, 118, 90)
+    block(left, wood('#936d50'), 1.36, 175, -45, 0.15, 0.65, 90)
+    block(left, wood('#caab85'), 1.36, 224, -45, 0.15, 0.65, 90)
+    block(back, oak, 50, 246.5, -2, 100, 47, 4)
+    block(back, wood('#986e4c'), 50, 224, -2.1, 100, 2, 4.2)
+    strip(back, 50, 223.8, -4.24, 95)
+    for (const x of [2.2, 97.8]) block(back, oak, x, 114, -1.6, 4.4, 218, 3.2)
+    block(back, wood('#b18966'), 50, 221, -1.6, 100, 4, 3.2)
+  }
+}
 export function joineryLights(parent, items) {
+  const head = items.find((i) => partOf(i) === 'head')
+  if (head) {
+    const g = group(parent, head.x, head.y, head.z)
+    g.rotation.y = (head.r * Math.PI) / 180
+    const glow = new T.PointLight(0xffd5a5, 440, 81, 1.55)
+    glow.position.set(-0.28 * head.w, 0.84 * head.h, 0.44 * head.d)
+    g.add(glow)
+  }
   const bridge = items.find((i) => partOf(i) === 'bridge')
   if (!bridge) return
   const g = group(parent, bridge.x, bridge.y, bridge.z)
@@ -188,8 +290,10 @@ export function trialFan(parent, items, config) {
     center: [x, z],
     radius,
     parts,
+    acGap,
+    wall,
   } = fanStudy(items, config)
-  const clash = Object.values(parts).some((p) => p.clear < 0)
+  const clash = wall <= 0 || (acGap !== null && acGap <= 0) || Object.values(parts).some((p) => p.clear <= 0)
   const g = group(parent, x, 240, z)
   const disk = mesh(g, circle, mat(clash ? '#e36339' : '#79b3ad', '', true, 0.145), 0, -1.8, 0)
   disk.rotation.x = -Math.PI / 2

@@ -2,8 +2,8 @@ import { buildDoors, updateDoors, doorPlan } from './doors.js'
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
-import { partOf, drawerStudy } from './room-design.js'
-import { trialFan, joineryLights } from './joinery-3d.js'
+import { partOf, drawerStudy, joineryRun } from './room-design.js'
+import { trialFan, joineryLights, connectingPanels } from './joinery-3d.js'
 import { joineryPlan, fanOverlay } from './joinery-plan.js'
 import { previewItems, isAC } from './placement.js'
 import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
@@ -271,7 +271,9 @@ export function createView(stage, get) {
         model,
         {
           ...i,
-          ...(drawer?.footOK && drawer.bed === i ? { showStorage: 'foot' } : {}),
+          ...(drawer?.footOK && drawer.bed === i
+            ? { showStorage: s.renovated === 'v2' && drawer.headOK ? true : 'foot' }
+            : {}),
           original: catalog[i.key].slice(2, 5),
         },
         s.decor,
@@ -280,6 +282,7 @@ export function createView(stage, get) {
     )
     if (shown.some(partOf)) {
       joineryLights(model, shown)
+      if (!s.trial) connectingPanels(model, shown, s.decor)
       if (design?.fan) trialFan(model, shown, design)
     }
     if (s.mode === 'walk' && s.decor) {
@@ -334,6 +337,7 @@ export function createView(stage, get) {
         aspect < 1
           ? Math.min(95, 68 + (1 - aspect) * 50)
           : Math.max(56, Math.min(73, (2 * Math.atan(1.08 / aspect)) / rad))
+      if (s.renovated === 'v2' && s.walk.room === 'second') eye.fov = Math.max(eye.fov, 65)
       if (studio(s.layout) && s.walk.studioLens) {
         eye.fov =
           aspect < 1
@@ -438,9 +442,15 @@ export function createView(stage, get) {
         if (all && s.wall === 'auto' && !full) low.scale.y = 2
         else low.scale.y = 1
       }
+      for (const t of model.children) {
+        if (t.userData.trimFace === undefined) continue
+        t.visible =
+          s.wall === 'high' ||
+          (!all && s.wall === 'auto' && alt < 74 && Math.cos((az - t.userData.trimFace) * rad) > 0.04)
+      }
       for (const g of items) {
         const i = g.userData.item
-        if (partOf(i) === 'bridge') {
+        if (['bridge', 'loft'].includes(partOf(i))) {
           const front = Math.cos((az - i.r) * rad)
           g.visible =
             i.id === s.selected ||
@@ -484,7 +494,7 @@ export function createView(stage, get) {
       const [u, v] = point(x, y)
       return [...items].reverse().find((g) => {
         if (
-          (mounted(g.userData.item) || partOf(g.userData.item) === 'bridge') &&
+          (mounted(g.userData.item) || ['bridge', 'loft'].includes(partOf(g.userData.item))) &&
           g.userData.item.id !== get().selected
         )
           return false
@@ -571,6 +581,10 @@ export function createView(stage, get) {
     if (room === 'second' && get().renovated && !get().shopping) {
       az = -145
       alt = 28
+      if (get().renovated === 'v2') {
+        az = get().cabinet.deskView ? 137 : 48
+        alt = get().cabinet.deskView ? 32 : 34
+      }
     }
     const lifted = get().shopping && get().items.find((i) => i.room === room && i.showStorage)
     const wardrobe =
@@ -930,7 +944,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
         if ((i.showStorage || foot) && isDrawerBed(i)) {
           const { sign, depth, trays } = drawerCheck(i, s.items)
           for (const { door, box, along } of trays) {
-            if (foot && along < 0) continue
+            if (foot && along < 0 && !(s.renovated === 'v2' && drawerStudy(s.items)?.headOK)) continue
             const x = (sign * (i.w + depth)) / 2
             const edge = door ? '#b45518' : ink
             drawers += rect(x, along, depth, box.d, door ? '#ffdcac' : '#f5f4f1', 1.6, edge)
@@ -1111,7 +1125,16 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
     }
   }
 
-  for (const i of visible) {
+  const run = joineryRun(visible)
+  if (run.seam)
+    markup += rec(
+      box(run.head)[0],
+      box(run.head)[3] - 0.3,
+      run.head.d,
+      box(run.robe)[1] - box(run.head)[3] + 0.6,
+      '#bb9470',
+    )
+  for (const i of visible.slice().sort((a, b) => Number(isAC(a)) - Number(isAC(b)))) {
     const ghosted = s.trial?.reason && (s.trial.item.id === i.id || s.trial.screen?.id === i.id)
     markup += `<g opacity="${ghosted ? 0.48 : i.form === 'hood' ? 0.25 : 1}" transform="translate(${i.x} ${i.z}) rotate(${-i.r})">${symbol(i)}`
     if (!contained(i)) markup += rec(-i.w / 2, -i.d / 2, i.w, i.d, '#e0613233', '#cf502c', 2)

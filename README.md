@@ -6,7 +6,15 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Bedroom 2
 
-Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second) with the [fitted bedroom](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated), or [stand by the window](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated&walk=second). Use **原布局** and **装修版** to switch. Changing the view never triggers a save. Bedroom 2 has a separate furniture list for each design. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
+Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second), [renovation 1.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated) and [renovation 2.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2). The room switch changes the view without saving. The three furniture lists are independent. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
+
+### Renovation 2.0
+
+[Walk in](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&walk=second) or [check the wall elevation](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&inspect=fan). The window-side Queen faces right. Its upholstered storage headboard meets the 68 × 67 × 175 cm wardrobe at a 2 cm upright. A recessed shelf connects the upper cabinet. Matching timber trim continues over the door to the 160 × 60 cm desk and its upper cupboards. The sections remain editable. Moving or hiding them breaks the corresponding trim until they line up again.
+
+The 30 cm cut on each side of the desk corner increases the shortest entry gap from 44.6 to 65.8 cm. Walking uses the clipped shape. Placement uses the outside rectangle. Both drawers face the open aisle, as supported by the [CALISTA listing](https://www.furnituredirect.com.my/product/calista-queen-size-drawers-bed-base-white/). Check the 4 cm door margin, the air conditioner outlet and servicing space against the actual hardware before fabrication. The drawing assumes 270 cm height and a 225 cm mounting height to the bottom of the AC.
+
+### Renovation 1.0
 
 The fitted room starts with the 157 × 193 cm drawer bed against the window and the AC on the left. Its wardrobe measures 91.44 × 60.96 cm. The 160 × 60 cm desk and 32 cm deep upper cabinet follow the wall next to the door. The model assumes a ceiling height of 270 cm. The head-end drawer has only 3 cm to the wardrobe. Use **试拉床尾抽屉** to check the other drawer.
 
