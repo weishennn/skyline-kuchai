@@ -46,6 +46,44 @@
 #bedroom-switch .join-off {
   color: #a4411c;
 }
+#bedroom-switch .seat-button {
+  background: #f7efe3;
+  color: #734c2b;
+}
+#joinery-review .robe-note {
+  background: #f2eee7;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+#joinery-review .robe-note b {
+  display: block;
+  margin-bottom: 4px;
+}
+@media (min-width: 761px) and (max-width: 1150px) {
+  .room-choice #bedroom-switch button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 440px) {
+  .room-choice #bedroom-switch button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .room-choice #bedroom-switch {
+    max-width: calc(100% - 12px);
+    min-width: 0;
+  }
+  .room-choice #bedroom-switch .join-study svg {
+    display: none;
+  }
+}
+@media (max-width: 356px) {
+  .room-choice #bedroom-switch button {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+}
 #bedroom-switch .join-compare {
   color: #764729;
   background: #f6f2e9;

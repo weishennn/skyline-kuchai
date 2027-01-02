@@ -2,9 +2,9 @@ import { buildDoors, updateDoors, doorPlan } from './doors.js'
 import { phone, shortLandscape } from './mobile.js'
 import { daylight as createDaylight } from './daylight.js'
 import { styleRoom } from './styling.js'
-import { partOf, drawerStudy, joineryRun } from './room-design.js'
+import { partOf, drawerStudy, joineryRun, isHeadboardDesign } from './room-design.js'
 import { trialFan, joineryLights, connectingPanels } from './joinery-3d.js'
-import { joineryPlan, fanOverlay } from './joinery-plan.js'
+import { joineryPlan, fanOverlay, planHit, planLayers } from './joinery-plan.js'
 import { previewItems, isAC } from './placement.js'
 import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
 import * as T from 'three'
@@ -340,7 +340,7 @@ export function createView(stage, get) {
         aspect < 1
           ? Math.min(95, 68 + (1 - aspect) * 50)
           : Math.max(56, Math.min(73, (2 * Math.atan(1.08 / aspect)) / rad))
-      if (s.renovated === 'v2' && s.walk.room === 'second') eye.fov = Math.max(eye.fov, 65)
+      if (isHeadboardDesign(s.renovated) && s.walk.room === 'second') eye.fov = Math.max(eye.fov, 65)
       if (studio(s.layout) && s.walk.studioLens) {
         eye.fov =
           aspect < 1
@@ -495,16 +495,13 @@ export function createView(stage, get) {
   function pick(x, y) {
     if (get().mode === '2d') {
       const [u, v] = point(x, y)
-      return [...items].reverse().find((g) => {
-        if (
-          (mounted(g.userData.item) || ['bridge', 'loft'].includes(partOf(g.userData.item))) &&
-          g.userData.item.id !== get().selected
-        )
-          return false
-        const [a, b, c, d] = box(g.userData.item)
-        const pad = g.userData.item.key === 'glass' ? 6 / scale : 0
-        return u >= a - pad && v >= b - pad && u <= c + pad && v <= d + pad
-      })?.userData.item.id
+      return planHit(
+        items.map((g) => g.userData.item),
+        u,
+        v,
+        scale,
+        get().selected,
+      )
     }
     ray.setFromCamera({ x: (x / W) * 2 - 1, y: 1 - (y / H) * 2 }, camera)
     for (const hit of ray.intersectObjects(items, true)) {
@@ -584,7 +581,7 @@ export function createView(stage, get) {
     if (room === 'second' && get().renovated && !get().shopping) {
       az = -145
       alt = 28
-      if (get().renovated === 'v2') {
+      if (isHeadboardDesign(get().renovated)) {
         az = get().cabinet.deskView ? 137 : 48
         alt = get().cabinet.deskView ? 32 : 34
       }
@@ -839,7 +836,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
           51,
           rect(0, 1.5, 48, 48, c, 8, ink) +
             rect(0, 3, 41, 37, '#fff8eb35', 8, line) +
-            shape('M-24 -3V-14Q0 -36 24 -14V-3Q0 -23 -24 -3', c, ink),
+            shape('M-24 -10V-16Q0 -34 24 -16V-10Q0 -26 -24 -10', c, ink),
         )
       case 'tvunit':
         return draw(
@@ -1137,7 +1134,7 @@ function drawPlan(svg, s, k, w, h, x, z, mobile) {
       box(run.robe)[1] - box(run.head)[3] + 0.6,
       '#bb9470',
     )
-  for (const i of visible.slice().sort((a, b) => Number(isAC(a)) - Number(isAC(b)))) {
+  for (const i of planLayers(visible, s.trial?.reason && s.trial.item.id)) {
     const ghosted = s.trial?.reason && (s.trial.item.id === i.id || s.trial.screen?.id === i.id)
     markup += `<g opacity="${ghosted ? 0.48 : i.form === 'hood' ? 0.25 : 1}" transform="translate(${i.x} ${i.z}) rotate(${-i.r})">${symbol(i)}`
     if (!contained(i)) markup += rec(-i.w / 2, -i.d / 2, i.w, i.d, '#e0613233', '#cf502c', 2)

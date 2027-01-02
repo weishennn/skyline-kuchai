@@ -1,5 +1,6 @@
 import { walkDoorRects } from './doors.js'
 import { cutDistanceSquared, deskCorner } from './desk-corner.js'
+import { isHeadboardDesign } from './room-design.js'
 import { studio, box, furnished, roomIds, rects, walls } from './plan.js'
 
 // Coordinates are in cm. A standing walker is approximated by a vertical cylinder.
@@ -132,7 +133,7 @@ export function walkStart(room = 'all', items = [], layout = '', builtIn = false
   }
   const [targetX, targetZ] =
     builtIn && room === 'second'
-      ? builtIn === 'v2'
+      ? isHeadboardDesign(builtIn)
         ? [567, 267]
         : [374, 92]
       : furnished(layout) && staged[room]

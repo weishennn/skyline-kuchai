@@ -7,10 +7,12 @@ import {
   west,
   fromSwitch,
   designParam,
+  isHeadboardDesign,
 } from './room-design.js'
 import { elevation } from './bedside-study.js'
 import { roomDiagram } from './joinery-plan.js'
 import { compareBedrooms } from './room-compare.js'
+import { seating, nextChairPose, seatDescription } from './seat-control.js'
 import { imperial } from './units.js'
 
 const button = (key, label, on, kind = '') =>
@@ -24,7 +26,11 @@ const presets = [32, 36, 42, 48, 52, 56]
 const fanIcon =
   '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="currentColor"><circle cx="12" cy="12" r="2"/><path id="rotor" d="M10.6 8.8C10 6 8.7 4.2 10 2.7C11.7 .6 16 1.6 16 4.2C16 6 14.1 8.3 13 9Z"/><use href="#rotor" transform="rotate(120 12 12)"/><use href="#rotor" transform="rotate(240 12 12)"/></svg>'
 
-export function roomSwitch(state, view, { select, refresh, blocked = () => false, toast }) {
+export function roomSwitch(
+  state,
+  view,
+  { select, refresh, blocked = () => false, toast, editChair = () => false },
+) {
   const bar = document.createElement('div')
   bar.id = 'bedroom-switch'
   bar.hidden = true
@@ -40,26 +46,36 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
   comparison.id = 'room-comparison'
   comparison.setAttribute('aria-labelledby', 'comparison-title')
   document.body.append(comparison)
-  function compare() {
+  let pair = '12'
+  function compare(newPair) {
     if (blocked() || state.room !== 'second') return
+    pair = newPair || (state.renovated === 'v3' ? '23' : '12')
     comparison.innerHTML =
       '<div class="join-head"><h2 id="comparison-title">中房 · 装修对比</h2>' +
       button('closeCompare', '关闭') +
       '</div>' +
-      compareBedrooms(state) +
+      '<div class="rc-switch">' +
+      ['12', '23', '13'].map((k) => button('pair-' + k, k[0] + '.0 和 ' + k[1] + '.0', k === pair)).join('') +
+      '</div>' +
+      compareBedrooms(state, pair) +
       '<div class="join-bottom">' +
-      button('fitted', '看装修 1.0') +
-      button('v2', '看装修 2.0', null, 'join-go') +
+      pair
+        .split('')
+        .map((n, index) =>
+          button(n === '1' ? 'fitted' : 'v' + n, '看装修 ' + n + '.0', null, index ? 'join-go' : ''),
+        )
+        .join('') +
       '</div>'
-    comparison.showModal()
+    if (!comparison.open) comparison.showModal()
     comparison.scrollTop = 0
   }
   comparison.addEventListener('click', (event) => {
     const key = event.target.closest('button[data-join]')?.dataset.join
     if (!key && event.target !== comparison) return
     event.stopPropagation()
+    if (key?.startsWith('pair-')) return compare(key.slice(5))
     comparison.close()
-    if (key === 'v2' || key === 'fitted') choose(fromSwitch(key))
+    if (isHeadboardDesign(key) || key === 'fitted') choose(fromSwitch(key))
   })
   const q = (s) => panel.querySelector(s)
   function update() {
@@ -67,21 +83,24 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
       c = state.cabinet
     const hidden = state.room !== 'second' || state.mode === 'walk' || blocked()
     document.body.classList.toggle('room-choice', !hidden)
-    document.body.classList.toggle('with-headboard', !hidden && active === 'v2')
+    document.body.classList.toggle('with-headboard', !hidden && isHeadboardDesign(active))
     bar.hidden = hidden
     if (hidden) return
+    const seat = active && seating(state.items)
     const text =
       button('base', '原布局', !active) +
       button('fitted', '装修 1.0', active === true) +
       button('v2', '装修 2.0', active === 'v2') +
+      button('v3', '装修 3.0', active === 'v3') +
       button('compare', '对比', null, 'join-compare') +
       (active
         ? '<i></i>' +
-          (active === 'v2' ? button('camera', c.deskView ? '看床头' : '看书桌') : '') +
+          (isHeadboardDesign(active) ? button('camera', c.deskView ? '看床头' : '看书桌') : '') +
+          (seat ? button('chair', seat.tucked ? '拉出椅子' : '收椅', null, 'seat-button') : '') +
           button('doors', c.opened === 1 ? '开另一边' : c.opened === 2 ? '关柜门' : '开柜门') +
           button(
             'study',
-            fanIcon + (active === 'v2' ? '<span>尺寸与净距</span>' : '<span>风扇和尺寸</span>'),
+            fanIcon + (isHeadboardDesign(active) ? '<span>尺寸与净距</span>' : '<span>风扇和尺寸</span>'),
             null,
             'join-study',
           ) +
@@ -114,7 +133,7 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
     q('.diagram').innerHTML = roomDiagram(state.items, config)
     for (const key of Object.keys(labels)) q('[data-read="' + key + '"]').textContent = config[key] + ' cm'
     q('.fan-diameter').textContent = '直径 ' + round(2 * study.radius) + ' cm'
-    for (const key of Object.keys(state.renovated === 'v2' ? v2Choices : choices))
+    for (const key of Object.keys(isHeadboardDesign(state.renovated) ? v2Choices : choices))
       q('[data-join="style-' + key + '"]').setAttribute('aria-pressed', String(key === config.doors))
     const lines = Object.entries(study.parts)
       .map(
@@ -155,16 +174,18 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
     if (!state.renovated || blocked()) return
     const c = state.cabinet
     const check = drawerStudy(state.items)
-    const v2 = state.renovated === 'v2'
+    const v2 = isHeadboardDesign(state.renovated)
+    const v3 = state.renovated === 'v3'
     const tray = check
       ? `<div class="tray-note">
       <b>床下抽屉 · 拉出 ${check.depth} cm</b>
       <p>床头净距 ${check.head.gap} cm，${check.headOK ? '可以拉开' : '抽屉受阻'}。床尾净距 ${check.foot.gap} cm，${check.footOK ? '拉开后余 ' + round(check.foot.gap - check.depth) + ' cm' : '抽屉受阻'}。</p>
-      ${v2 ? '<p>2.0 默认朝过道拉出。CALISTA 的活动抽屉可换边，其他床架请先核实。取物时先挪开椅子。</p>' : ''}
+      ${seatDescription(state.items)}
+      ${v2 ? '<p>CALISTA 活动抽屉可换边。取物前可以先收椅。</p>' : ''}
       ${check.footOK || check.headOK ? button('tray', check.footOK && check.headOK ? '试拉两格抽屉' : check.headOK ? '试拉床头抽屉' : '试拉床尾抽屉') : ''}</div>`
       : ''
     panel.classList.toggle('review-v2', v2)
-    panel.innerHTML = `<div class="join-head"><h2 id="fit-title">${v2 ? '中房 2.0 · 木作与净距' : '中房 · 木作与风扇'}</h2>${button('done', '关闭')}</div>
+    panel.innerHTML = `<div class="join-head"><h2 id="fit-title">${v3 ? '中房 3.0 · 三尺衣柜' : v2 ? '中房 2.0 · 木作与净距' : '中房 · 木作与风扇'}</h2>${button('done', '关闭')}</div>
       <div class="join-grid">
       <div class="join-figure">
         <div class="diagram"></div>
@@ -172,6 +193,7 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
         ${tray}
       </div>
       <div class="join-options">
+        ${v3 ? '<div class="robe-note"><b>3.0 · 内嵌式推拉门</b><p>预设柜宽 91.44 cm，含两侧板。靠床的 21.44 cm 下段做固定软包，推拉门从背后滑过。挂衣杆贯通，底部抽屉只设在过道侧。</p></div>' : ''}
         ${v2 ? elevation(state.items) + dimensions() : ''}
         <h3>风扇试摆 <small>位置及尺寸为估算</small></h3>
         <div class="join-select"><label>扇叶直径 <select aria-label="扇叶直径" data-fan="diameter">${presets.map((n) => `<option value="${n}" ${n === c.diameter ? 'selected' : ''}>${n} 寸</option>`).join('')}</select></label>
@@ -215,7 +237,21 @@ export function roomSwitch(state, view, { select, refresh, blocked = () => false
     event.stopPropagation()
     if (blocked() && !panel.open) return toast('请先完成或取消当前修改')
     const c = state.cabinet
-    if (['base', 'fitted', 'v2'].includes(key)) return choose(fromSwitch(key))
+    if (['base', 'fitted', 'v2', 'v3'].includes(key)) return choose(fromSwitch(key))
+    if (key === 'chair') {
+      const next = nextChairPose(state.items)
+      if (next.reason) return toast(next.reason)
+      state.cabinet.tray = false
+      const saved = editChair(next)
+      if (!saved) state.chairTrial = { items: next.items }
+      view.updateItems()
+      update()
+      toast(
+        (next.depth ? '椅子收进 ' + round(next.depth) + ' cm' : '椅子已拉出') +
+          (saved ? '' : ' · 仅试摆，Edit 可保存'),
+      )
+      return
+    }
     if (key === 'compare') return compare()
     if (key === 'camera') {
       c.deskView = !c.deskView

@@ -11,6 +11,35 @@ import {
   west,
   north,
 } from './room-design.js'
+
+// Paint and hit-test in the same order regardless of how a save or a drag
+// sorted the item array. An invalid placement still needs a visible ghost.
+function planLayer(i, blocked) {
+  if (blocked && i.id === blocked) return 4
+  if (isAC(i)) return 3
+  if (['bridge', 'loft'].includes(partOf(i))) return 2
+  if (i.form === 'chair' || i.form === 'seat') return 0
+  return 1
+}
+export function planLayers(items, blocked) {
+  return items.slice().sort((a, b) => planLayer(a, blocked) - planLayer(b, blocked))
+}
+
+export function planHit(items, x, z, scale, selected) {
+  return planLayers(items)
+    .reverse()
+    .find((i) => {
+      if (i.hidden) return false
+      const raised = i.y >= 90 && ['showcase', 'pegboard'].includes(i.form)
+      if ((raised || ['bridge', 'loft'].includes(partOf(i))) && i.id !== selected) return false
+      const [l, t, r, b] = box(i)
+      const pad = i.key === 'glass' ? 6 / scale : 0
+      if (x < l - pad || z < t - pad || x > r + pad || z > b + pad) return false
+      const cut = deskCorner(i)
+      return !cut || ((x - cut.x) * cut.sx) / cut.dx + ((z - cut.z) * cut.sz) / cut.dz >= 1
+    })?.id
+}
+
 export function joineryPlan(i, opts, { draw, rect, wood, oval, ink, line, shape }) {
   const conf = opts || carpentryDefault(),
     part = partOf(i)
@@ -57,10 +86,18 @@ export function joineryPlan(i, opts, { draw, rect, wood, oval, ink, line, shape 
     for (let j = 1; j < n; j++) face += rect(i.w * (j / n - 0.5), 0, 0.7, i.d, '#6c533d92')
     return '<g stroke-dasharray="5 3">' + draw(i.w, i.d, face) + '</g>'
   }
+  const inset = part === 'lowRobe' && conf.threeFoot ? (i.d * 6.04) / 67 : 0
+  const padWidth = (i.w * 21.44) / 91.44
   let face = wood(i.w, i.d)
+  if (inset) {
+    // The carcass is still full depth. Only the tracks run behind the
+    // upholstered headboard extension on the window end of the cabinet.
+    face += rect(0, (i.d - inset) / 2, (i.w * 87.44) / 91.44, inset, '#84654a', 0)
+    face += rect((i.w - padWidth) / 2, (i.d - inset) / 2, padWidth, inset, '#cebaa0', 1.25, ink)
+  }
   for (const [n, k] of [-1, 1].entries()) {
     const pos = ((conf.opened === 1 ? 1 : conf.opened === 2 ? -1 : k) * i.w) / 4
-    face += rect(pos, i.d / 2 - (n ? 1.5 : 5), i.w / 2 - 1, 2.5, n ? '#fff9ed' : '#936c51', 0.5, ink)
+    face += rect(pos, i.d / 2 - inset - (n ? 1.5 : 5), i.w / 2 - 1, 2.5, n ? '#fff9ed' : '#936c51', 0.5, ink)
   }
   return draw(i.w, i.d, face)
 }
@@ -97,7 +134,7 @@ export function roomDiagram(items, config) {
   let floor = '',
     high = '',
     cooling = ''
-  for (const piece of list) {
+  for (const piece of planLayers(list)) {
     const part = partOf(piece),
       shape = box(piece)
     if (isAC(piece)) {

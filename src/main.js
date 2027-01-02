@@ -134,6 +134,7 @@ import {
   fromSwitch,
 } from './room-design.js'
 import { roomSwitch } from './room-switch.js'
+import { displayItems } from './seat-control.js'
 import { studies, studyItems, fitStudy, chairBedGap } from './middle.js'
 import { studyPanel } from './middle-panel.js'
 import { measurementList, bindMeasurementSearch } from './measurements.js'
@@ -379,6 +380,7 @@ function restore(data) {
     safeItems(withScreens(valid, version)),
     readRoom(parsed.builtins),
     readRoom(parsed.builtins2),
+    readRoom(parsed.builtins3),
   )
   state.dirty = !!parsed.dirty
   state.layout = layout
@@ -422,7 +424,7 @@ let shoppingTrial = null,
 const rendered = new Proxy(state, {
   get(target, key) {
     if (key === 'shopping') return !!shoppingTrial
-    return key === 'items' && shoppingTrial ? shoppingTrial.items : target[key]
+    return key === 'items' ? (shoppingTrial?.items ?? displayItems(target)) : target[key]
   },
 })
 const view = createView(stage, () =>
@@ -434,7 +436,15 @@ const tray = createTray({ closePop })
 let step = 1
 const mover = createMover(state, view, { commit, changeTool, toast, ui })
 const tour = createTour(rendered, view, { leave: leaveWalk, toast, closePop })
-const designs = roomSwitch(state, view, {
+const designs = roomSwitch(rendered, view, {
+  editChair(next) {
+    if (!access.editing) return false
+    commit(() => {
+      Object.assign(next.chair, next.piece)
+      state.selected = null
+    })
+    return true
+  },
   blocked: () => !!(shoppingTrial || deskPreview || mover.active() || $('#edit[data-touched]')),
   select(active) {
     closePop()
@@ -1393,7 +1403,13 @@ function openPop(kind, el) {
                 'Bedroom 2 · 装修版 1.0',
                 s.room === id && s.renovated === true,
               ) +
-              menu('roomDesign:v2', 'Layers', 'Bedroom 2 · 装修版 2.0', s.room === id && s.renovated === 'v2')
+              menu(
+                'roomDesign:v2',
+                'Layers',
+                'Bedroom 2 · 装修版 2.0',
+                s.room === id && s.renovated === 'v2',
+              ) +
+              menu('roomDesign:v3', 'Layers', 'Bedroom 2 · 装修版 3.0', s.room === id && s.renovated === 'v3')
             : menu('room:' + id, 'DoorOpen', roomName(id), s.room === id),
         )
         .join('')
@@ -1534,6 +1550,7 @@ function switchAccess(editing, discard = false) {
     return
   }
   const comparing = dialog.open && dialog.querySelector('.study')
+  state.chairTrial = null
   dialog.close()
   clearPointers()
   mover.cancel()

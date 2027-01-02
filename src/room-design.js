@@ -118,33 +118,60 @@ export function headboardRoom(items = []) {
   ]
   return room
 }
-export const requestedDesign = (name) => (name === 'renovated2' ? 'v2' : name === 'renovated')
-export const designParam = (active) => (active === 'v2' ? 'renovated2' : active ? 'renovated' : '')
-export const fromSwitch = (name) => (name === 'v2' ? 'v2' : name === 'fitted')
+export const isHeadboardDesign = (active) => active === 'v2' || active === 'v3'
+export function threeFootRoom(items = []) {
+  // Keep the jamb, AC and the bed at their existing coordinates. Only the
+  // partition between the two sections of the left-hand run moves.
+  const initial = headboardRoom(items)
+  const width = 3 * 30.48,
+    robeStart = 230 - width,
+    headStart = 5,
+    headEnd = robeStart - 2
+  Object.assign(initial[2], { w: mm(headEnd - headStart), z: north + (headStart + headEnd) / 2 })
+  initial[3].z = north + 49
+  Object.assign(initial[4], { w: width, z: north + 230 - width / 2, name: '三尺推拉衣柜 · 内嵌轨道' })
+  initial[7] = make('duov3', 'second', west + 192.1, north + 270, 0, { hidden: false, parked: false })
+  return initial.map((item, n) => ({ ...item, id: '25bb853a-0b5c-419c-bdda-d58849e9da8' + n }))
+}
+export const requestedDesign = (name) =>
+  name === 'renovated3' ? 'v3' : name === 'renovated2' ? 'v2' : name === 'renovated'
+export const designParam = (active) =>
+  active === 'v3' ? 'renovated3' : active === 'v2' ? 'renovated2' : active ? 'renovated' : ''
+export const fromSwitch = (name) => (isHeadboardDesign(name) ? name : name === 'fitted')
 // Only Bedroom 2 is swapped. The rest of the apartment always shares one set
 // of furniture. The inactive room never becomes Storage, a collision or a link
 // visible in the wrong room. Switching itself is a local camera choice.
 export function changeDesign(state, active) {
   if ((state.renovated || false) === active) return
-  const { items, builtins, builtins2 } = packDesign(state)
+  const { items, builtins, builtins2, builtins3 } = packDesign(state)
   const base = items.filter(bedroom)
   const next =
-    active === 'v2' ? (builtins2 ?? headboardRoom(base)) : active ? (builtins ?? fittedRoom(base)) : base
+    active === 'v3'
+      ? (builtins3 ?? threeFootRoom(base))
+      : active === 'v2'
+        ? (builtins2 ?? headboardRoom(base))
+        : active
+          ? (builtins ?? fittedRoom(base))
+          : base
   state.items = items.filter((i) => !bedroom(i)).concat(next)
   state.reserve = active ? base : null
   state.fitted = active === true ? null : builtins
   state.headboard = active === 'v2' ? null : builtins2
+  state.threeFoot = active === 'v3' ? null : builtins3
   state.renovated = active
-  state.cabinet = { ...carpentryDefault(), deskView: active === 'v2' }
+  state.cabinet = { ...carpentryDefault(), deskView: isHeadboardDesign(active), threeFoot: active === 'v3' }
+  state.chairTrial = null
   state.selected = null
 }
-export function restoreDesign(state, items, builtins, builtins2) {
+export function restoreDesign(state, items, builtins, builtins2, builtins3) {
   const active = state.renovated
   const cabinet = state.cabinet
   state.items = items
   state.reserve = null
   state.fitted = builtins
   state.headboard = builtins2
+  state.threeFoot = builtins3
+  state.chairTrial = null
   state.renovated = false
   if (active) {
     changeDesign(state, active)
@@ -154,10 +181,12 @@ export function restoreDesign(state, items, builtins, builtins2) {
 export function packDesign(state) {
   const fitted = state.renovated === true ? state.items.filter(bedroom) : state.fitted
   const head = state.renovated === 'v2' ? state.items.filter(bedroom) : state.headboard
+  const three = state.renovated === 'v3' ? state.items.filter(bedroom) : state.threeFoot
   return {
     items: state.renovated ? state.items.filter((i) => !bedroom(i)).concat(state.reserve) : state.items,
     ...(fitted ? { builtins: fitted } : {}),
     ...(head ? { builtins2: head } : {}),
+    ...(three ? { builtins3: three } : {}),
   }
 }
 export function designItem(items, part) {

@@ -2,6 +2,9 @@ import { box, round } from './plan.js'
 import { drawerCheck, drawerSign, isDrawerBed } from './drawer-bed.js'
 import { deskCorner } from './desk-corner.js'
 import { isAC } from './placement.js'
+import { threeFootRoom } from './room-design.js'
+import { planLayers } from './joinery-plan.js'
+import { seating } from './seat-control.js'
 import { packDesign, fittedRoom, headboardRoom, partOf, west, north, east, south } from './room-design.js'
 
 const width = east - west,
@@ -101,12 +104,7 @@ function pieceMarkup(i) {
 }
 function diagram(plan, version) {
   const { items, current, head } = plan
-  const layers = (i) => (isAC(i) ? 4 : ['loft', 'bridge'].includes(partOf(i)) ? 3 : chairs(i) ? 2 : 1)
-  const pieces = items
-    .slice()
-    .sort((a, b) => layers(a) - layers(b))
-    .map(pieceMarkup)
-    .join('')
+  const pieces = planLayers(items).map(pieceMarkup).join('')
   let overlays = ''
   if (current)
     for (const tray of current.trays) {
@@ -143,17 +141,27 @@ function diagram(plan, version) {
 const dims = (i) => (i ? [i.w, i.d, i.h].map((n) => Math.round(n * 100) / 100).join(' × ') : '—')
 const count = (c) => (c ? direction[c.side] + ' · ' + c.count + '/2' : '—')
 const cm = (n) => (n === null ? '—' : n + ' cm')
-export function compareBedrooms(state) {
-  const { items, builtins, builtins2 } = packDesign(state)
-  const plans = [analyse(builtins ?? fittedRoom(items)), analyse(builtins2 ?? headboardRoom(items))]
+export function compareBedrooms(state, pair = state.renovated === 'v3' ? '23' : '12') {
+  const { items, builtins, builtins2, builtins3 } = packDesign(state)
+  const choices = [
+    () => builtins ?? fittedRoom(items),
+    () => builtins2 ?? headboardRoom(items),
+    () => builtins3 ?? threeFootRoom(items),
+  ]
+  const versions = ['12', '23', '13'].includes(pair) ? [...pair] : ['1', '2']
+  const plans = versions.map((n) => analyse(choices[n - 1]()))
   const row = (label, get) =>
     `<tr><th scope="row">${label}</th>${plans.map((p) => `<td>${get(p)}</td>`).join('')}</tr>`
-  return `<div class="rc-body"><div class="rc-plans">${diagram(plans[0], '1.0')}${diagram(plans[1], '2.0')}</div>
+  return `<div class="rc-body"><div class="rc-plans">${plans.map((p, i) => diagram(p, versions[i] + '.0')).join('')}</div>
   <div class="rc-key"><span>衣柜</span><span>冷气</span><span>抽屉拉开</span><span>抽屉受阻</span></div>
-  <table><thead><tr><th scope="col">宽 × 深 × 高（cm）</th><th scope="col">装修 1.0</th><th scope="col">装修 2.0</th></tr></thead>
+  <table><thead><tr><th scope="col">宽 × 深 × 高（cm）</th>${versions.map((n) => '<th scope="col">装修 ' + n + '.0</th>').join('')}</tr></thead>
   <tbody>${row('衣柜', (p) => dims(p.robe))}${row('床头收纳柜', (p) => dims(p.head))}${row('书桌', (p) => dims(p.desk))}
   ${row('现有抽屉', (p) => count(p.current))}${row('抽屉换边后', (p) => count(p.flipped))}
   ${row('床边到桌边', (p) => cm(p.deskGap))}${row('床边到椅子', (p) => cm(p.chairGap))}
+  ${row('椅子收进桌下', (p) => {
+    const seat = seating(p.items)
+    return seat ? cm(round(seat.depth)) : '—'
+  })}
   ${row('冷气中心距窗墙', (p) => (p.ac ? cm(round(p.ac.z - north)) : '—'))}</tbody></table>
   <p>两图同一比例。冷气位置暂估。抽屉按现有椅位和开门范围试算，换边需床架支持。座椅后移会减少通行空间。</p></div>`
 }

@@ -14,6 +14,7 @@ import {
   cooling,
   make,
 } from './plan.js'
+import { snapTuck } from './tuck.js'
 
 export const isAC = (i) => i.key === 'custom' && i.detail === acDetail
 // Snap the back of the indoor unit to a solid section of wall. Use the actual
@@ -295,6 +296,8 @@ export function trialPose(piece, x, z, room, items, snap = true) {
     }
     for (const other of items) {
       if (other.hidden || other.room !== room || other.id === i.id) continue
+      const tucked = snapTuck(i, other)
+      if (tucked && !violation(tucked, items)) return { item: tucked, reason: '' }
       const [a, t, b, u] = box(other)
       xs.push(a - w / 2, b + w / 2)
       zs.push(t - d / 2, u + d / 2)

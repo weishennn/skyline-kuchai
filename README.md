@@ -6,9 +6,15 @@ A browser-based 3D and 2D planning model for the 920 sq ft Type C apartment. The
 
 ## Bedroom 2
 
-[Compare both fitted rooms](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2&inspect=compare) at the same scale. The drawings use the saved furniture positions, including the current drawer side, and show counts after a hypothetical drawer swap. The AC is initially centred 160 cm from the window on the left wall in both renovation designs, subject to the developer's actual mounting point.
+[Compare fitted rooms](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3&inspect=compare) at the same scale. The drawings use the saved furniture positions, including the current drawer side, and show counts after a hypothetical drawer swap. The AC is initially centred 160 cm from the window on the left wall in each renovation design, subject to the developer's actual mounting point.
 
-Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second), [renovation 1.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated) and [renovation 2.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2). The room switch changes the view without saving. The three furniture lists are independent. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
+Compare the [original bedroom](https://weishennn.github.io/skyline-kuchai/?room=second), [renovation 1.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated) and [renovation 2.0](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated2). The room switch changes the view without saving. Each design has its own furniture list. The rest of the home is shared. In Edit, furniture changes autosave in the selected design.
+
+### Renovation 3.0
+
+[Open the three-foot wardrobe](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3) or [walk into the room](https://weishennn.github.io/skyline-kuchai/?room=second&layout=renovated3&walk=second). The 91.44 × 67 × 175 cm wardrobe takes 23.44 cm from the 2.0 headboard, leaving the air conditioner, entrance and bed in place. The padded return at the bed covers the lower 21.44 cm of the wardrobe width. Recessed door tracks slide behind the return, with the hanging rail above and lower pull-outs at the aisle end only. Check the actual track, handle, bedding and hanging clearances before fabrication.
+
+Use **收椅** or **拉出椅子**. View mode and the guest link preview the movement. Use Edit to keep the new position. Dragging also permits partial insertion into the clear part of the desk. The model uses a 69.6 cm underside at the 75 cm desktop setting, 62 cm arms at the Duo V3 low setting and a limit imposed by the backrest and rear support. Confirm the actual seat height and adjustable armrests.
 
 ### Renovation 2.0
 

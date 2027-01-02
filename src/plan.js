@@ -408,6 +408,73 @@ function swing(i) {
     return Math.hypot(x - cx, z - cz) < Math.abs(dx) - 0.1
   })
 }
+
+// Measured on the model at its nominal size: highest part that goes under
+// the desk and how far the chair centre can pass its front edge before the
+// curved backrest reaches the desktop. Keep a few cm clear of the backrest.
+// Chair meshes and fitted cabinetry both scale with their edited dimensions.
+const seatedProfiles = {
+  duov3: [62, 10],
+  regular: [67.5, 6],
+  small: [67.5, 6],
+  office: [48.5, 7.5],
+  diningchair: [48.5, 7.5],
+}
+const normal = [
+  [0, 1],
+  [1, 0],
+  [0, -1],
+  [-1, 0],
+]
+
+// Return a chair's position in the fitted desk's local frame. Only the open
+// knee bay in front of the named models is eligible for this overlap.
+export function kneeSpace(chair, desk) {
+  if (
+    desk?.key !== 'custom' ||
+    !['Fitted · angled desk', 'Fitted · writing desk'].includes(desk.detail) ||
+    !Object.hasOwn(seatedProfiles, chair?.key) ||
+    chair.room !== desk.room ||
+    chair.hidden ||
+    desk.hidden ||
+    chair.r !== (desk.r + 180) % 360
+  )
+    return null
+  const [arm, setback] = seatedProfiles[chair.key]
+  const nominal = catalog[chair.key]
+  const [nx, nz] = normal[desk.r / 90]
+  const dx = chair.x - desk.x,
+    dz = chair.z - desk.z
+  // joinery-3d.js: the low rail is at 69.6 cm on a 75 cm desk. Allow 1 cm
+  // tolerance. Leave the rear 4.8 cm ledger and side gable clear, and stay
+  // on the full-depth part of the 30 cm clipped front.
+  const vertical = desk.y + desk.h * (69.6 / 75) - chair.y - chair.h * (arm / nominal[4])
+  const end = desk.detail === 'Fitted · angled desk' ? 30 : 2.2
+  return {
+    nx,
+    nz,
+    across: dx * nz - dz * nx,
+    depth: (desk.d + chair.d) / 2 - dx * nx - dz * nz,
+    min: (chair.w - desk.w) / 2 + 2,
+    max: (desk.w - chair.w) / 2 - desk.w * (end / 160) - 2,
+    // Round down to a quarter cm, so resubmitting a scaled pose in the
+    // editor never takes its backrest a fraction beyond the stop.
+    limit: Math.floor(4 * Math.min(chair.d * (0.5 + setback / nominal[3]), desk.d * (55.2 / 60) - 1)) / 4,
+    vertical,
+  }
+}
+export function isTucked(chair, desk) {
+  const bay = kneeSpace(chair, desk)
+  return (
+    !!bay &&
+    bay.vertical >= 1 &&
+    bay.depth > 1e-7 &&
+    bay.depth <= bay.limit + 1e-7 &&
+    bay.across >= bay.min - 1e-7 &&
+    bay.across <= bay.max + 1e-7
+  )
+}
+
 export function problems(items) {
   const a = items.filter((i) => !i.hidden),
     out = []
@@ -424,6 +491,7 @@ export function problems(items) {
       if (Math.min(i.y + i.h, j.y + j.h) - Math.max(i.y, j.y) < 0.01) continue
       const overlap = area(box(i), box(j))
       if (overlap < 0.01) continue
+      if (isTucked(i, j) || isTucked(j, i)) continue
       const [seat, top] = i.form === 'stool' ? [i, j] : [j, i]
       if (seat.form === 'stool' && top.form === 'vanity' && seat.y + seat.h <= top.y + top.h * 0.82) {
         const across = top.r % 180 ? Math.abs(seat.z - top.z) : Math.abs(seat.x - top.x)

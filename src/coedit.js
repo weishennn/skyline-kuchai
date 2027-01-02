@@ -1,9 +1,10 @@
 import { catalog, modelKey, problems, roomName } from './plan.js'
-import { fittedRoom, headboardRoom } from './room-design.js'
+import { fittedRoom, headboardRoom, threeFootRoom } from './room-design.js'
 
 const variants = [
   { key: 'builtins', offset: 400, seed: fittedRoom, label: '装修版' },
   { key: 'builtins2', offset: 800, seed: headboardRoom, label: '装修版 2.0' },
+  { key: 'builtins3', offset: 1200, seed: threeFootRoom, label: '装修版 3.0' },
 ]
 
 export const validId = (value) =>

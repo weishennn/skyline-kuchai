@@ -102,7 +102,7 @@ export function familyPlan(snapshot) {
       return item
     })
   plan.items = serialize(plan.items)
-  for (const key of ['builtins', 'builtins2']) {
+  for (const key of ['builtins', 'builtins2', 'builtins3']) {
     if (Array.isArray(plan[key])) plan[key] = serialize(plan[key])
   }
   return plan

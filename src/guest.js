@@ -26,6 +26,7 @@ import { pinchPair, shortLandscape } from './mobile.js'
 import { dimensionOverlay } from './dimensions.js'
 import { roomIds, roomName } from './plan.js'
 import { roomSwitch } from './room-switch.js'
+import { displayItems } from './seat-control.js'
 import { restoreDesign, changeDesign, carpentryDefault, requestedDesign, fromSwitch } from './room-design.js'
 
 const $ = (q) => document.querySelector(q)
@@ -76,11 +77,16 @@ const state = {
   tool: 'select',
   selected: null,
 }
-const view = createView(stage, () => state)
-const tour = createTour(state, view, { leave: () => setMode('3d'), toast, closePop: () => {} })
+const rendered = new Proxy(state, {
+  get(target, key) {
+    return key === 'items' ? displayItems(target) : target[key]
+  },
+})
+const view = createView(stage, () => rendered)
+const tour = createTour(rendered, view, { leave: () => setMode('3d'), toast, closePop: () => {} })
 const touches = new Map()
 const walking = () => state.mode === 'walk'
-const designs = roomSwitch(state, view, {
+const designs = roomSwitch(rendered, view, {
   select(active) {
     if (active !== state.renovated) state.overhead = !active
     changeDesign(state, active)
@@ -149,7 +155,7 @@ function modal(rooms) {
         .filter((id) => !walking() || id !== 'ledge')
         .map((id) =>
           id === 'second' && !walking()
-            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated === true}" data-layout="fitted">Bedroom 2 · 装修版 1.0</button><button aria-current="${current === id && state.renovated === 'v2'}" data-layout="v2">Bedroom 2 · 装修版 2.0</button>`
+            ? `<button aria-current="${current === id && !state.renovated}" data-layout="base">Bedroom 2 · 原布局</button><button aria-current="${current === id && state.renovated === true}" data-layout="fitted">Bedroom 2 · 装修版 1.0</button><button aria-current="${current === id && state.renovated === 'v2'}" data-layout="v2">Bedroom 2 · 装修版 2.0</button><button aria-current="${current === id && state.renovated === 'v3'}" data-layout="v3">Bedroom 2 · 装修版 3.0</button>`
             : `<button aria-current="${current === id}" data-room="${id}">${roomName(id)}</button>`,
         )
         .join('') +
@@ -279,7 +285,7 @@ async function refresh() {
     if (!data || walking() || touches.size || designs.open) return
     const first = revision === null
     state.layout = data.layout
-    restoreDesign(state, data.items, data.builtins, data.builtins2)
+    restoreDesign(state, data.items, data.builtins, data.builtins2, data.builtins3)
     view.updateScene()
     revision = data.revision
     if (first) {

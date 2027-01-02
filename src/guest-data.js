@@ -73,6 +73,7 @@ export async function readTour(previous = null, send = fetch) {
     for (const [key, offset] of [
       ['builtins', 400],
       ['builtins2', 800],
+      ['builtins3', 1200],
     ]) {
       const variant = plan[key]
       if (variant === undefined) continue
